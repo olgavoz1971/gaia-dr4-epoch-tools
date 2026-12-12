@@ -1,0 +1,153 @@
+# HOWTO for dummies: Gaia DR4 epoch photometry
+
+No experience with parquet, HEALPix or big downloads needed. Read from top to
+bottom; every step has a command you can copy.
+
+---
+
+## 0. What is what (2 minutes)
+
+| Word | What it means here |
+|---|---|
+| **epoch photometry** | the light curve: one row per time Gaia looked at a star (a *transit*), with G, BP, RP flux and magnitude |
+| **source_id** | the Gaia number of a star, e.g. `1934933417400925056` |
+| **parquet file** | a compressed table file. ESA publishes DR4 epoch photometry as **33,470 parquet files, ~7 TB in total** |
+| **region** | a patch of sky. Files are stored in folders `region=3112/` etc. The name is computed from the source_id (step 2) |
+| **sector** | a region with many stars is split into `sector_001`, `sector_002`, ... (max 34 files each). Just numbering |
+| **footer** | the small "table of contents" at the end of every parquet file (~16 KB): columns, row count, min/max source_id |
+| **row group** | a big block inside a parquet file. DR4 files have 2 of them, ~100 MB each |
+
+Where the files are (open it in a browser to look around):
+`https://cdn.gea.esac.esa.int/Gaia/gdr4/Photometry/EpochPhotometry/`
+
+---
+
+## 1. Install (once)
+
+You need Linux (or macOS), Python 3.9 or newer, and `curl`.
+
+```bash
+cd gaia_dr4_epoch_tools
+python3 -m venv .venv                 # a private Python just for this project
+source .venv/bin/activate             # do this in every new terminal
+pip install -r requirements.txt       # astropy, pyarrow, duckdb, pandas
+```
+
+---
+
+## 2. Which region is my star in?
+
+```bash
+cd for_dummies
+python 01_region_for_source_id_for_dummies.py 1934933417400925056
+```
+You see the HEALPix pixel hidden in the source_id, the region (`3112`) and how
+many files that region has. Only the file list (2.6 MB) is downloaded, once.
+
+How it works: `source_id // 2**35` is the HEALPix pixel of the star. The pixel
+written as "face + 12 digits 0-3" starts with the region name. Details:
+[docs/gaia_dr4_epoch_photometry_healpix.md](docs/gaia_dr4_epoch_photometry_healpix.md).
+
+---
+
+## 3. Look inside a parquet file without downloading it
+
+```bash
+python 02_parquet_footer_for_dummies.py data/region=3112/sector_002/EpochPhotometry_3112_002_001.parquet
+```
+Reads only the footer (16 KB of a 233 MB file) and prints the 23 columns, the
+number of rows (3.75 million), the 2 row groups and their source_id ranges.
+Works on a local file too: give its path.
+
+---
+
+## 4. Which file holds my star?
+
+```bash
+python 03_find_file_for_source_id_for_dummies.py 1934933417400925056
+```
+It reads the footers of the region's files one by one (they are sorted by
+source_id) and stops at the file whose range contains the star. Traffic: a few
+hundred KB.
+
+---
+
+## 5. Get the light curve of one star
+
+```bash
+python 04_extract_light_curve_for_dummies.py 1934933417400925056
+```
+Result: `lc_1934933417400925056.ecsv` with all 23 columns, units and column
+descriptions. Only ~5 MB is downloaded (DuckDB reads just the pieces of the
+file around the star). Use `--out lc.vot` for a VOTable, `--out lc.csv` for CSV.
+
+Already have the parquet file? Then no network at all:
+```bash
+python 04_extract_light_curve_for_dummies.py 1934933417400925056 --file EpochPhotometry_3112_002_001.parquet
+```
+
+Open it in Python:
+```python
+from astropy.table import Table
+lc = Table.read("lc_1934933417400925056.ecsv")
+print(lc["g_obs_time", "g_mag"])
+# quick plot (pip install matplotlib):
+import matplotlib.pyplot as plt
+plt.plot(lc["g_obs_time"], lc["g_mag"], "."); plt.gca().invert_yaxis(); plt.show()
+```
+
+---
+
+## 6. Light curves of ALL eclipsing binaries (the big job)
+
+2.39 million EBs are spread over every one of the 33,470 files, so every file
+must be downloaded once (~7 TB). The script keeps only the EB rows (~20-40 GB)
+and deletes each file right after. **Use a computer with fast internet**: at
+80 MB/s it takes ~23 hours; at 2 MB/s it would take ~47 days.
+
+```bash
+cd bulk
+bash get_eb_ids.sh                    # 0.4 GB, makes VariEclipsingBinary/eb_ids.parquet
+
+# test with 3 files first (~1 minute on a fast line)
+python eb_epoch_download.py --ids VariEclipsingBinary/eb_ids.parquet --out ~/gdr4_eb --max-files 3
+
+# the real run, inside tmux so it survives closing the terminal
+tmux new -s gaia
+python eb_epoch_download.py --ids VariEclipsingBinary/eb_ids.parquet --out ~/gdr4_eb
+#   leave tmux running: Ctrl+B, then D        come back: tmux attach -t gaia
+```
+
+Check progress (from any terminal):
+```bash
+python eb_epoch_download.py --out ~/gdr4_eb --status
+```
+
+Stop: Ctrl+C **once**, wait a few seconds. **Continue: run the same command again**
+- finished files are skipped, half-downloaded files are continued.
+Internet gone for an hour? The script waits and continues by itself.
+
+The result: `~/gdr4_eb/eb/region=*/sector_*/*_eb.parquet`. Read all of it as one table:
+```python
+import os, duckdb
+files = os.path.expanduser("~/gdr4_eb/eb/**/*.parquet")      # DuckDB does not understand ~ itself
+duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{files}')").show()
+```
+
+---
+
+## 7. Little things that confuse everybody
+
+* **`python -c "import duckdb; duckdb.sql('SELECT ...')"` prints nothing.**
+  Add `.show()` at the end: `duckdb.sql("SELECT ...").show()`.
+* **`df` shows strange big numbers.** They are 1 KB blocks. Use `df -h` for GB/TB.
+* **Ctrl+C does not stop my own threaded script.** Python waits for its threads.
+  Press `Ctrl+\` or run `pkill -f script_name.py` from another terminal.
+  (`eb_epoch_download.py` handles Ctrl+C properly.)
+* **Different stars have very different numbers of points.** That is Gaia's
+  scanning law: some parts of the sky were observed much more often.
+* **Column names from Gaia DR3 do not work.** DR4 uses `g_obs_time`, `g_flux`,
+  `g_flux_error` (DR3: `g_transit_time`, `g_transit_flux`, ...).
+* **The ESA DataLink service** (`gea.esac.esa.int/data-server`) gives one star
+  at a time, ~30 s each, and was often down during our tests. The CDN parquet
+  files are the reliable way.

@@ -1,0 +1,150 @@
+"""
+dr4_tools.py -- the few small functions the "for dummies" scripts share.
+
+Every function is short and commented. Read them in this order:
+    hp_address()      source_id -> HEALPix address string        (used by 01)
+    find_region()     address  -> region folder name             (used by 01, 03)
+    load_file_list()  the list of all 33,470 parquet files       (used by 01, 03)
+    read_footer()     the "table of contents" of a parquet file  (used by 02, 03)
+
+Only the Python standard library and pyarrow are needed here.
+"""
+import io
+import os
+import struct
+import urllib.request
+
+import pyarrow.parquet as pq
+
+CDN = "https://cdn.gea.esac.esa.int/"
+EPOCH_DIR = "Gaia/gdr4/Photometry/EpochPhotometry/"
+SIZES_URL = CDN + EPOCH_DIR + "_data_file_sizes.txt"     # list of all files + sizes, 2.6 MB
+SIZES_CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_data_file_sizes.txt")
+
+
+# ------------------------------------------------------------------ source_id -> region
+def hp_address(source_id):
+    """
+    Gaia source_id -> HEALPix address, e.g. 1934920562560809728 -> '3112310130000'.
+
+    The top bits of every Gaia source_id are the HEALPix pixel (level 12, NESTED)
+    in which the star sits:  pixel = source_id // 2**35.
+
+    HEALPix starts with 12 "base faces" (0..11); every level splits each pixel
+    in 4 (children 0,1,2,3). So a level-12 pixel = 1 face digit + 12 digits 0..3.
+    We write the face in hex (0..9, A, B) so it is always one character.
+    """
+    pixel = source_id >> 35                 # same as source_id // 2**35
+    face = pixel // 4**12                   # 0..11
+    inside = pixel % 4**12                  # position inside that face
+    digits = ""
+    for level in range(12):                 # 12 base-4 digits, coarse -> fine
+        digits = str(inside % 4) + digits
+        inside //= 4
+    return format(face, "X") + digits
+
+
+def find_region(source_id, regions):
+    """
+    The parquet folders are named after HEALPix addresses of different lengths
+    (dense sky = finer split). The region of a star is the folder name its
+    address starts with. In DR4 the 1,788 regions tile the sky exactly once,
+    so there is exactly one match; we still take the longest, to be safe.
+    """
+    address = hp_address(source_id)
+    matches = [r for r in regions if address.startswith(r)]
+    if not matches:
+        raise ValueError(f"no region found for source_id {source_id}")
+    return max(matches, key=len)
+
+
+# ------------------------------------------------------------------ list of files
+def load_file_list():
+    """
+    Returns a list of (path, size_in_bytes) for all epoch-photometry files, e.g.
+    ('data/region=3112/sector_002/EpochPhotometry_3112_002_001.parquet', 232583812).
+    Downloads ESA's _data_file_sizes.txt once (2.6 MB) and keeps a local copy.
+    """
+    if not os.path.exists(SIZES_CACHE):
+        print(f"downloading the file list once: {SIZES_URL}")
+        urllib.request.urlretrieve(SIZES_URL, SIZES_CACHE)
+    files = []
+    for line in open(SIZES_CACHE):
+        path, size = line.rstrip("\n").split("\t")
+        files.append((path.removeprefix("./"), int(size)))
+    return files
+
+
+def region_of_path(path):
+    """'data/region=3112/sector_002/X.parquet' -> '3112'"""
+    return path.split("region=")[1].split("/")[0]
+
+
+def url_of_path(path):
+    return CDN + EPOCH_DIR + path
+
+
+# ------------------------------------------------------------------ parquet footer
+def read_footer(path_or_url):
+    """
+    Read ONLY the footer of a parquet file (local file or https URL).
+
+    A parquet file ends like this:
+        ... data ... | footer (table of contents) | 4 bytes: footer length | 'PAR1'
+    So we read the last 8 bytes, learn the footer length, then read the footer.
+    For a 230 MB Gaia file the footer is only ~16 KB: two tiny downloads.
+
+    Returns (pyarrow FileMetaData, footer_size_in_bytes).
+    """
+    if path_or_url.startswith("http"):
+        tail = _http_range(path_or_url, "-8")                   # last 8 bytes
+        n = struct.unpack("<i", tail[:4])[0]
+        footer = _http_range(path_or_url, f"-{n + 8}")[:n]      # footer itself
+    else:
+        with open(path_or_url, "rb") as f:
+            f.seek(-8, os.SEEK_END)
+            tail = f.read(8)
+            n = struct.unpack("<i", tail[:4])[0]
+            f.seek(-8 - n, os.SEEK_END)
+            footer = f.read(n)
+    if tail[4:] != b"PAR1":
+        raise ValueError("this is not a parquet file")
+    # pyarrow wants something that looks like a whole parquet file:
+    # magic + footer + length + magic is enough to decode the footer.
+    metadata = pq.read_metadata(io.BytesIO(b"PAR1" + footer + tail))
+    return metadata, n
+
+
+def _http_range(url, byte_range):
+    """Download only part of a file (HTTP Range request). '-8' = last 8 bytes."""
+    req = urllib.request.Request(url, headers={"Range": f"bytes={byte_range}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def source_id_range(metadata, row_group=None):
+    """min and max source_id of the whole file, or of one row group, from the footer."""
+    col = metadata.schema.to_arrow_schema().get_field_index("source_id")
+    groups = range(metadata.num_row_groups) if row_group is None else [row_group]
+    lo = min(metadata.row_group(g).column(col).statistics.min for g in groups)
+    hi = max(metadata.row_group(g).column(col).statistics.max for g in groups)
+    return lo, hi
+
+
+# ------------------------------------------------------------------ units
+def add_units(table, kv_metadata):
+    """
+    Gaia DR4 parquet files carry a VOTable header (units + descriptions) in the
+    footer, under the key 'IVOA.VOTable-Parquet.content'. Copy them onto an
+    astropy Table. kv_metadata = FileMetaData.metadata or pyarrow schema.metadata.
+    """
+    from astropy.io.votable import parse
+    content = (kv_metadata or {}).get(b"IVOA.VOTable-Parquet.content")
+    if content is None:
+        return table
+    for field in parse(io.BytesIO(content)).get_first_table().fields:
+        if field.name in table.colnames:
+            if field.unit is not None:
+                table[field.name].unit = field.unit
+            table[field.name].description = field.description
+    return table

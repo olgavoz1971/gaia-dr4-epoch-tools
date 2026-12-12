@@ -1,0 +1,13 @@
+# data never goes into git
+*.parquet
+*.vot
+*.ecsv
+*.csv
+*.zip
+VariEclipsingBinary/
+_data_file_sizes.txt
+lc_*
+# python / editors
+__pycache__/
+.venv/
+*~

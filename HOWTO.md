@@ -1,0 +1,121 @@
+# HOWTO: Gaia DR4 epoch photometry — technical notes
+
+For a gentle start read [HOWTO_for_dummies.md](HOWTO_for_dummies.md). This file
+collects the facts the scripts rely on, with how each was established.
+
+## 1. Where the data is
+
+| What | URL |
+|---|---|
+| File bytes (CDN) | `https://cdn.gea.esac.esa.int/Gaia/gdr4/Photometry/EpochPhotometry/data/...` |
+| File list + sizes | `https://cdn.gea.esac.esa.int/Gaia/gdr4/Photometry/EpochPhotometry/_data_file_sizes.txt` (2.6 MB, tab-separated) |
+| Programmatic listing (S3-style XML) | `https://gaia-dr4.eu-1.cdn77-storage.com/?prefix=Gaia/gdr4/...&delimiter=/` — pages of 1000 keys, `IsTruncated`, continue with `marker=<last key>` |
+| Eclipsing binaries table | `https://cdn.gea.esac.esa.int/Gaia/gdr4/Variability/VariEclipsingBinary/` (1,788 files, 0.40 GB, `_MD5SUM.txt`) |
+
+`cdn.gea.esac.esa.int/?prefix=...` returns the browser page, not a listing;
+use the cdn77-storage host for listings.
+All other DR4 tables are under `Gaia/gdr4/` in the same layout (e.g.
+`Variability/VariClassifierResult/`), which avoids TAP row limits.
+
+## 2. Layout of the epoch photometry
+
+```
+data/region=<R>/sector_<SSS>/EpochPhotometry_<R>_<SSS>_<FFF>.parquet
+```
+
+* **33,470 files, 7.07 TB** (7,074,788,557,699 bytes), 211 MB on average.
+* **Region `<R>`** = HEALPix address: base face in hex (`0`–`B`) + 2–6 base-4
+  digits. The 1,788 regions tile the sky exactly once (no region is a prefix of
+  another; their areas sum to the full sphere — checked on the file list).
+  `source_id >> 35` is the level-12 NESTED pixel, so a star's region is the
+  region name its 13-character address starts with
+  (`for_dummies/dr4_tools.py: hp_address, find_region`).
+* **Sector `<SSS>`**: a region is split into sectors of at most 34 files
+  (1,636 regions have 1 sector, 149 have 2, 3 have 3). Plain counter.
+* **File `<FFF>`**: counter; files are filled to ~225 MB, the last one of a
+  sector is smaller (108 MB on average). No gaps in the numbering.
+* Within a sector, files are ordered and non-overlapping in `source_id`
+  (checked: region 3112, sectors 001–002, 44 files). A star is never split
+  between files.
+* Every file has the same 23 columns, one row per transit:
+  `solution_id, source_id, transit_id, g_n_obs, g_obs_time, g_flux,
+  g_flux_error, g_flux_over_error, g_mag, bp_obs_time, bp_flux, bp_flux_error,
+  bp_flux_over_error, bp_mag, rp_obs_time, rp_flux, rp_flux_error,
+  rp_flux_over_error, rp_mag, transit_acq_flags, transit_proc_flags,
+  phot_ccd_proc_flags (int[]), xp_ccd_info_flags (int[])`.
+* The footer carries a VOTable header (`IVOA.VOTable-Parquet.content`) with
+  units and descriptions (`g_obs_time` in d, fluxes in electron/s, ...).
+  `dr4_tools.add_units()` copies them onto an astropy Table. Check the DR4
+  documentation for the zero point of the time columns.
+
+## 3. Granularity: row groups and pages
+
+From the footers (`02_parquet_footer_for_dummies.py`), checked on 11 files of
+regions 000 and 3112: a full file has **~3.75 M rows in 2 row groups**
+(~2.15 M + ~1.6 M rows, ~130 + ~100 MB); the smaller last file of a sector has 1.
+Row-group boundaries can split a star (row group 0 max = row group 1 min).
+
+* **Row-group pruning does not help for EBs**: ~71 EBs per file on average;
+  counted 17–35 EBs in every one of the 19 row groups of region 3112 sector 002.
+* **For one star, remote reading is cheap**: DuckDB (`httpfs`) extracting one
+  star from a remote file received **~5 MB** of a 233 MB file (measured on the
+  network interface), i.e. it skips pages, not only row groups.
+  Whether this also pays off for ~70 scattered EBs per file (the bulk case)
+  has **not** been measured; see the findings in `docs/`.
+
+## 4. Bulk extraction: `bulk/eb_epoch_download.py`
+
+Decision (see `docs/eb_epoch_photometry_findings_for_agent.md`): download every
+whole file, filter locally against the target ids, delete the raw file.
+
+Per file: `curl --continue-at -` to `OUT/tmp/<name>.part` → size check against
+the listing → DuckDB `COPY (SELECT f.* FROM read_parquet(part) f SEMI JOIN ids
+...) TO OUT/eb/<region>/<sector>/<name>_eb.parquet (zstd)` → delete raw →
+append to `OUT/done.tsv` (fsync).
+
+| Situation | Behaviour |
+|---|---|
+| network error (curl 5,6,7,16,18,28,35,52,55,56,92), stall (<5 KB/s for 120 s) | resume the same `.part` after 10 s … 10 min, forever |
+| HTTP error, wrong size, unreadable parquet | retry `--max-attempts` (6) times, then `OUT/failed.tsv`; next run retries |
+| Ctrl+C / SIGTERM | stops curls, keeps `.part`, exits in ~2 s; second Ctrl+C exits at once |
+| free disk < `--min-free-gb` (20) | waits |
+| different id list in same `--out` | refuses (`ids_fingerprint.txt`), `--force` overrides |
+
+Files in `OUT/`: `files.tsv` (file list, made once), `done.tsv`, `failed.tsv`,
+`log.txt`, `ids_fingerprint.txt`, `tmp/`, `eb/`.
+
+Options: `--workers` (4), `--limit-rate` (per curl), `--min-free-gb`,
+`--max-attempts`, `--file-list` (use a local `_data_file_sizes.txt`),
+`--regions a,b`, `--max-files N`, `--duckdb-threads`, `--memory-limit`,
+`--status [--count-sources]`.
+
+Tested offline against a local copy of 11 files, including a test server that
+drops 40 % of connections and a Ctrl+C mid-run: result identical to a clean run
+(72,357 rows, 482 sources, matching the earlier independent extraction).
+
+### Measured numbers
+
+| | |
+|---|---|
+| fast host, 4 workers | 82–85 MB/s total, ~23 h for 7.07 TB |
+| slow host | 1.74 MB/s, would be ~47 days |
+| output, region 3112 sector 002 | 5.1 MB for 10 files, 482 EBs |
+| expected output total | ~20–40 GB |
+
+## 5. Merging / reading the output
+
+```python
+import duckdb
+rel = duckdb.sql("SELECT * FROM read_parquet('OUT/eb/**/*.parquet', hive_partitioning=false)")
+rel.filter("source_id = 1934933417400925056").show()
+```
+To produce one file: `COPY (SELECT * FROM read_parquet(...) ORDER BY source_id, transit_id) TO 'all_eb.parquet' (COMPRESSION zstd)`.
+
+## 6. Things that did not work (so you need not try)
+
+* **DataLink** (`gea.esac.esa.int/data-server/data`, astroquery
+  `Gaia.load_data`): ~30 s per star, frequent HTTP 500 / connection resets in
+  Dec 2026; `DATA_STRUCTURE='INDIVIDUAL'` is deprecated → `DATAMODEL_STANDARD`.
+* **TAP** for the EB list: row limits; the CDN parquet copy of the table is simpler.
+* **Many DuckDB/httpfs connections in parallel** for bulk work: timeouts and
+  "Too many open files" (see `docs/`).

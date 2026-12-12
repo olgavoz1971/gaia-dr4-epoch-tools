@@ -1,0 +1,4 @@
+astropy>=6.0
+pyarrow
+duckdb>=1.0
+pandas
