@@ -189,6 +189,17 @@ Notes:
   ~85 MB/s that is ~1,000 requests per second in flight. Whether the CDN
   allows that has **not** been tested; whole-file downloads are bandwidth-bound
   and predictable.
+* **Overhead per request** is small: HTTP request + response headers
+  ~0.5–1 KB (typical values, not measured here); a TCP + TLS handshake ~5 KB,
+  but only for a new connection (readers reuse connections). With ~70 KB pages
+  that is ~1.5 %: for the EBs ~5 × 10⁷ requests ≈ 50 GB on ~2.2 TB, plus
+  footer + page index per file (~80 KB × 33,470 ≈ 2.7 GB). TCP/IP packet
+  headers (~3 %) apply to whole-file downloads too. The larger unknown is
+  **over-fetching**: readers merge nearby ranges or read ahead. For one star
+  DuckDB received ~5 MB where the page minimum is ~1.2 MB (~4×), so measure the
+  traffic of the actual reader before trusting the page-level estimates above.
+  Each request also costs the server work and a log line, which does not show
+  up as traffic.
 * Assumptions: targets spread at random in file order; page sizes measured in
   one file (region 3112) — check another file before relying on it.
 * EB light curves are ~70–80 rows on average (section 6), not much longer
