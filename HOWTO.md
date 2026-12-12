@@ -11,7 +11,6 @@ collects the facts the scripts rely on, with how each was established.
 | File list + sizes | `https://cdn.gea.esac.esa.int/Gaia/gdr4/Photometry/EpochPhotometry/_data_file_sizes.txt` (2.6 MB, tab-separated) |
 | Programmatic listing (S3-style XML) | `https://gaia-dr4.eu-1.cdn77-storage.com/?prefix=Gaia/gdr4/...&delimiter=/` — pages of 1000 keys, `IsTruncated`, continue with `marker=<last key>` |
 | Eclipsing binaries table | `https://cdn.gea.esac.esa.int/Gaia/gdr4/Variability/VariEclipsingBinary/` (1,788 files, 0.40 GB, `_MD5SUM.txt`) |
-
 | DataLink, one product of one source | `https://gea.esac.esa.int/data-server/data?ID=Gaia+DR4+<source_id>&RETRIEVAL_TYPE=<type>&LINKING_PARAMETER=SOURCE_ID` (worked 2026-12-08 for `EPOCH_PHOTOMETRY`: BINARY2 VOTable incl. PHOTCAL) |
 | DataLink, list of a source's products | `https://gea.esac.esa.int/data-server/datalink/links?ID=Gaia+DR4+<source_id>` (untested for DR4) |
 
