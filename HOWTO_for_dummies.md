@@ -227,9 +227,13 @@ python eb_epoch_download.py --ids VariEclipsingBinary/eb_ids.parquet --out ~/gdr
 
 # the real run, inside tmux so it survives closing the terminal
 tmux new -s gaia
-python eb_epoch_download.py --ids VariEclipsingBinary/eb_ids.parquet --out ~/gdr4_eb
+bash run_until_done.sh --ids VariEclipsingBinary/eb_ids.parquet --out ~/gdr4_eb
 #   leave tmux running: Ctrl+B, then D        come back: tmux attach -t gaia
 ```
+`run_until_done.sh` runs `eb_epoch_download.py` in batches of 1000 files
+(~230 GB) and restarts it automatically: after each batch, and also if it is
+killed (for example "Killed" when the computer runs out of memory). It stops
+when everything is done, or when you press Ctrl+C once.
 
 Check progress (from any terminal):
 ```bash

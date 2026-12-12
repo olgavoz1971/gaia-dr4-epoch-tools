@@ -146,6 +146,15 @@ header from one ESA file's 16 KB footer; rewrites each file atomically with a
 row-count check; skips files that have it; safe to rerun). The header of a
 region-000 file and a region-3112 file are byte-identical.
 
+`bulk/run_until_done.sh` (same arguments) runs the script in batches of
+`FILES_PER_RUN` (1000) files with `--max-files`, each batch a fresh process, and
+restarts after `RESTART_DELAY` (30 s) when a run ends or is killed (exit 137 =
+SIGKILL, e.g. out-of-memory killer). Stops when done.tsv covers files.tsv,
+after 3 runs without progress, or on Ctrl+C. Tested: normal run, SIGKILL
+mid-run (complete result, no duplicates), Ctrl+C (clean stop, no restart).
+Memory of the script itself was flat (1.0–1.4 GB) over 1,500 local files with
+DuckDB 2.0.1 and 2.39 M ids.
+
 Files in `OUT/`: `files.tsv` (file list, made once), `done.tsv`, `failed.tsv`,
 `log.txt`, `ids_fingerprint.txt`, `tmp/`, `eb/`.
 
