@@ -143,6 +143,11 @@ Reads only the footer (16 KB of a 233 MB file) and prints the 23 columns, the
 number of rows (3.75 million), the 2 row groups and their source_id ranges.
 Works on a local file too: give its path.
 
+Want to go one level deeper? `06_page_index.py` shows the **pages**: each
+column is cut into pages of ~20,000 rows, and one page is the smallest piece
+a program can download. With `--targets 50` it estimates how much of the file
+you must download to get 50 stars from it (HOWTO.md, section 4).
+
 > [!WARNING]
 > The 2 row groups do not respect stars: in most files one star has its light
 > curve split between them (see section 7). Read a star from the whole file.

@@ -11,9 +11,9 @@ of traffic); anything else is treated as a local file.
 What you learn:
   * the columns (schema)
   * the number of rows
-  * the "row groups": the blocks a reader must fetch as a whole. Gaia DR4 files
-    have only 2 row groups, each ~100 MB, which is why "download only the rows
-    of my stars" saves almost nothing when you want many stars.
+  * the "row groups": Gaia DR4 files have only 2, each ~100 MB. Inside them
+    each column is cut into pages of ~20,000 rows, the smallest unit a reader
+    can download: see 06_page_index.py and HOWTO.md, section 4.
   * min/max source_id of each row group (this is how 03 finds a star's file)
 """
 import sys

@@ -30,6 +30,7 @@ simple_scripts/             one small script per question, run them in order
   03_find_file_for_source_id.py            the exact file + row group of a star
   04_extract_light_curve.py                one star's light curve -> VOTable with ESA's full header
   05_split_by_filter.py                    that VOTable -> one VOTable per filter (G, BP, RP), by ESA's PHOTCAL groups
+  06_page_index.py                         pages inside a file: how much a selective reader must download
   dr4_tools.py                             the shared functions, each short and commented
   photcal_borrowed_from_datalink_gdr4.xml  ESA's PHOTCAL groups, copied verbatim from DataLink (provenance inside)
 

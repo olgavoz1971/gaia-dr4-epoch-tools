@@ -128,8 +128,10 @@ row of every page), stored next to the footer. With it a reader prunes row
 groups by the footer statistics, then pages by the page index, and fetches
 only the matching pages of the projected columns by HTTP range requests.
 
-Measured in `EpochPhotometry_3112_002_001.parquet`, row group 0 (pyarrow does
-not expose page locations; we decoded the Thrift `OffsetIndex` directly):
+Measured in `EpochPhotometry_3112_002_001.parquet`, row group 0, with
+`simple_scripts/06_page_index.py` (pyarrow does not expose page locations; the
+script decodes the Thrift `OffsetIndex` itself). File 000_001_001 is the same
+(~19,900 rows per page, ~1.2 MB per row slice, 112 + 77 pages):
 
 | | |
 |---|---|
@@ -148,7 +150,8 @@ DuckDB actually received ~5 MB (footer, page index, merged ranges).
 
 Two costs: **traffic** and **time**. A page holds hundreds of sources, so a
 page must be fetched if *any* of them is a target. With `t` targets per file
-scattered at random over `P` row slices (~216 per full file: 2 × 108),
+scattered at random over `P` row slices (~190 per full file, e.g. 108 + 80;
+`simple_scripts/06_page_index.py` prints P and evaluates the formula for a file),
 
     share of the file to fetch  ≈  1 − exp(−t / P)
 
@@ -158,21 +161,21 @@ Checked against an exact computation (which pages hold which rows) on file
 | targets in the file | formula | exact |
 |---|---|---|
 | 1 star | 0.5 % | 1.2 MB = 0.5 % |
-| 5 (0.01 % of sources) | 2 % | 3 % |
-| 45 EBs (0.08 % of sources, 0.24 % of rows) | 19 % | 22 % |
-| 54 (0.1 %) | 22 % | 25 % |
-| 162 (0.3 %) | 53 % | 58 % |
-| 542 (1 %) | 92 % | 93 % |
+| 5 (0.01 % of sources) | 3 % | 3 % |
+| 45 EBs (0.08 % of sources, 0.24 % of rows) | 21 % | 22 % |
+| 54 (0.1 %) | 25 % | 25 % |
+| 162 (0.3 %) | 57 % | 58 % |
+| 542 (1 %) | 94 % | 93 % |
 
-Rule of thumb: **compare the targets per file with ~200 (the number of row
+Rule of thumb: **compare the targets per file with ~190 (the number of row
 slices).** For a class of `N` stars spread over the sky, `t ≈ N / 33,470`.
 
 | class size N | targets per file t | page-level traffic | what to use |
 |---|---|---|---|
 | ≲ 10⁴ | < 1 (most files have **no** target) | footer + a few MB per touched file; untouched files cost nothing | per star: `simple_scripts/04` (remote) or DataLink when it works |
-| 10⁵ – 10⁶ | 3 – 30 | 1.5 – 13 % of 7.07 TB (0.1 – 0.9 TB) | page-level reading saves a lot of traffic; **test the time first** |
-| ~2.4 × 10⁶ (EBs) | ~71 | ~28 % (~2 TB) | either; we downloaded whole files (simple, robust, CDN-friendly) |
-| ≳ 10⁷ | ≳ 300 | > 75 % | whole files (`bulk/eb_epoch_download.py`) |
+| 10⁵ – 10⁶ | 3 – 30 | 1.5 – 15 % of 7.07 TB (0.1 – 1 TB) | page-level reading saves a lot of traffic; **test the time first** |
+| ~2.4 × 10⁶ (EBs) | ~71 | ~31 % (~2.2 TB) | either; we downloaded whole files (simple, robust, CDN-friendly) |
+| ≳ 10⁷ | ≳ 300 | ≳ 80 % | whole files (`bulk/eb_epoch_download.py`) |
 
 Notes:
 * **Column projection** cuts traffic further: e.g. only `g_obs_time`, `g_flux`,
