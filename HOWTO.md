@@ -177,7 +177,7 @@ slices).** For a class of `N` stars spread over the sky, `t ≈ N / 33,470`.
 |---|---|---|---|
 | ≲ 10⁴ | < 1 (most files have **no** target) | footer + a few MB per touched file; untouched files cost nothing | per star: `simple_scripts/04` (remote) or DataLink when it works |
 | 10⁵ – 10⁶ | 3 – 30 | 1.5 – 15 % of 7.07 TB (0.1 – 1 TB) | page-level reading saves a lot of traffic; **test the time first** |
-| ~2.4 × 10⁶ (EBs) | ~71 | ~31 % (~2.2 TB) | either; we downloaded whole files (simple, robust, CDN-friendly) |
+| ~2.4 × 10⁶ (EBs) | ~71 | ~31 % (~2.2 TB) | either; we downloaded whole files (simple, robust; 33,470 large requests instead of ~10⁷ small ones, but ~3× the traffic) |
 | ≳ 10⁷ | ≳ 300 | ≳ 80 % | whole files (`bulk/eb_epoch_download.py`) |
 
 Notes:
