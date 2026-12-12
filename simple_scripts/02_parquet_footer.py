@@ -51,3 +51,13 @@ for g in range(metadata.num_row_groups):
     mb = sum(rg.column(c).total_compressed_size for c in range(rg.num_columns)) / 1e6
     lo, hi = source_id_range(metadata, g)
     print(f"{g:>5} {rg.num_rows:>10,} {mb:>16.1f}   {lo} .. {hi}")
+
+# A row group ends after a fixed number of rows, not at the end of a star. If the
+# last source_id of one group is the first of the next, that star is split.
+for g in range(metadata.num_row_groups - 1):
+    last, first = source_id_range(metadata, g)[1], source_id_range(metadata, g + 1)[0]
+    if last == first:
+        print(f"\nWARNING: star {last} is split between row groups {g} and {g + 1}:")
+        print("         its light curve is complete only if you read the whole file.")
+    else:
+        print(f"\nrow groups {g} and {g + 1}: no star split ({last} | {first})")

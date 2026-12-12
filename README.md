@@ -7,6 +7,16 @@ eclipsing binaries".
 
 **New here? Start with [HOWTO_for_dummies.md](HOWTO_for_dummies.md).**
 
+> [!WARNING]
+> **A light curve can be split between the two row groups of a parquet file.**
+> Rows are sorted by source_id and time, and a row group ends after a fixed
+> number of rows, so the star at that point has its first transits at the end
+> of row group 0 and the rest at the start of row group 1 (example: source
+> 1935008974466198016, 60 + 137 transits). **This is not rare: 9 of the 10
+> two-group files we checked split a star.** Always select a star by `source_id`
+> over the **whole file**; never treat one row group as complete. All scripts
+> here do it right. Files do not split stars (checked on the 44 files of region 3112).
+
 ## What is inside
 
 ```

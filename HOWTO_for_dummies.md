@@ -3,6 +3,16 @@
 No experience with parquet, HEALPix or big downloads needed. Read from top to
 bottom; every step has a command you can copy.
 
+> [!WARNING]
+> **A light curve can be split between the two row groups of a parquet file.**
+> Rows are sorted by source_id and time, and a row group ends after a fixed
+> number of rows, so the star at that point has its first transits at the end
+> of row group 0 and the rest at the start of row group 1 (example: source
+> 1935008974466198016, 60 + 137 transits). **This is not rare: 9 of the 10
+> two-group files we checked split a star.** Always select a star by `source_id`
+> over the **whole file**; never treat one row group as complete. All scripts
+> here do it right. Files do not split stars (checked on the 44 files of region 3112).
+
 ---
 
 ## 0. What is what (2 minutes)
@@ -126,6 +136,11 @@ python 02_parquet_footer.py data/region=3112/sector_002/EpochPhotometry_3112_002
 Reads only the footer (16 KB of a 233 MB file) and prints the 23 columns, the
 number of rows (3.75 million), the 2 row groups and their source_id ranges.
 Works on a local file too: give its path.
+
+> [!WARNING]
+> The 2 row groups do not respect stars: in most files one star has its light
+> curve split between them (see section 7). Read a star from the whole file.
+> The script prints that star's source_id if there is one.
 
 ---
 
