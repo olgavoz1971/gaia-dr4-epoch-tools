@@ -51,3 +51,9 @@ DuckDB is used where it is much simpler (remote reads, filtering millions of row
 Data: ESA Gaia mission, Gaia Data Release 4, from the Gaia archive CDN
 (`https://cdn.gea.esac.esa.int/Gaia/gdr4/`). See `_citation.txt` and
 `_license.txt` there for how to cite and use the data.
+
+## License
+
+The code and documentation in this repository are released under the MIT License
+(see [LICENSE](LICENSE)). The Gaia data themselves are not part of this
+repository and are subject to ESA's terms.
