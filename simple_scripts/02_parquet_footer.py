@@ -2,8 +2,8 @@
 """
 02 -- Look inside a parquet file without downloading it: read only its footer.
 
-    python 02_parquet_footer_for_dummies.py data/region=3112/sector_002/EpochPhotometry_3112_002_001.parquet
-    python 02_parquet_footer_for_dummies.py /path/to/a/local/file.parquet
+    python 02_parquet_footer.py data/region=3112/sector_002/EpochPhotometry_3112_002_001.parquet
+    python 02_parquet_footer.py /path/to/a/local/file.parquet
 
 A path starting with 'data/region=' is read from the ESA server (about 16 KB
 of traffic); anything else is treated as a local file.

@@ -14,12 +14,12 @@ HOWTO_for_dummies.md        step-by-step guide, no prior knowledge needed  <- st
 HOWTO.md                    technical notes: data layout, measurements, how the bulk script works
 requirements.txt            astropy, pyarrow, duckdb, pandas
 
-for_dummies/                one small script per question, run them in order
-  01_region_for_source_id_for_dummies.py   source_id -> HEALPix -> region folder
-  02_parquet_footer_for_dummies.py         look inside a parquet file (columns, row groups) via its 16 KB footer
-  03_find_file_for_source_id_for_dummies.py  the exact file + row group of a star
-  04_extract_light_curve_for_dummies.py    one star's light curve -> VOTable with ESA's full header
-  05_split_by_filter_for_dummies.py        that VOTable -> one VOTable per filter (G, BP, RP), by ESA's PHOTCAL groups
+simple_scripts/             one small script per question, run them in order
+  01_region_for_source_id.py               source_id -> HEALPix -> region folder
+  02_parquet_footer.py                     look inside a parquet file (columns, row groups) via its 16 KB footer
+  03_find_file_for_source_id.py            the exact file + row group of a star
+  04_extract_light_curve.py                one star's light curve -> VOTable with ESA's full header
+  05_split_by_filter.py                    that VOTable -> one VOTable per filter (G, BP, RP), by ESA's PHOTCAL groups
   dr4_tools.py                             the shared functions, each short and commented
   photcal_borrowed_from_datalink_gdr4.xml  ESA's PHOTCAL groups, copied verbatim from DataLink (provenance inside)
 
@@ -40,8 +40,8 @@ docs/                       background and the reasoning behind the bulk method
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cd for_dummies
-python 04_extract_light_curve_for_dummies.py 1934933417400925056   # -> lc_1934933417400925056.vot
+cd simple_scripts
+python 04_extract_light_curve.py 1934933417400925056   # -> lc_1934933417400925056.vot
 ```
 
 ## Requirements

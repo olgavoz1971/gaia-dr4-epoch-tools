@@ -29,7 +29,7 @@ data/region=<R>/sector_<SSS>/EpochPhotometry_<R>_<SSS>_<FFF>.parquet
   another; their areas sum to the full sphere — checked on the file list).
   `source_id >> 35` is the level-12 NESTED pixel, so a star's region is the
   region name its 13-character address starts with
-  (`for_dummies/dr4_tools.py: hp_address, find_region`).
+  (`simple_scripts/dr4_tools.py: hp_address, find_region`).
 * **Sector `<SSS>`**: a region is split into sectors of at most 34 files
   (1,636 regions have 1 sector, 149 have 2, 3 have 3). Plain counter.
 * **File `<FFF>`**: counter; files are filled to ~225 MB, the last one of a
@@ -68,7 +68,7 @@ Policy of these tools: **nothing is invented or corrected**.
 `dr4_tools.write_votable()` writes the footer VOTable as text, byte for byte,
 and puts the data where the footer says "no DATA element". As a documented
 last resort it inserts the PHOTCAL groups **copied verbatim** from one DataLink
-response (`for_dummies/photcal_borrowed_from_datalink_gdr4.xml`, request URL
+response (`simple_scripts/photcal_borrowed_from_datalink_gdr4.xml`, request URL
 and date inside) and adds `ID="<name>"` to the 16 FIELDs their FIELDrefs point
 to, as DataLink does. Nothing else is added (inserted lines are only
 re-indented to the footer's 2-space layout; base64 wrapped at 76 characters); tested by removing these three
@@ -78,7 +78,7 @@ response; that they are identical for all sources is assumed, not verified.
 
 ## 3. Granularity: row groups and pages
 
-From the footers (`02_parquet_footer_for_dummies.py`), checked on 11 files of
+From the footers (`02_parquet_footer.py`), checked on 11 files of
 regions 000 and 3112: a full file has **~3.75 M rows in 2 row groups**
 (~2.15 M + ~1.6 M rows, ~130 + ~100 MB); the smaller last file of a sector has 1.
 Row-group boundaries can split a star (row group 0 max = row group 1 min).

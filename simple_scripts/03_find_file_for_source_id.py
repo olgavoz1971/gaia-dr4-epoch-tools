@@ -2,7 +2,7 @@
 """
 03 -- Find the exact parquet file (and row group) that holds my star.
 
-    python 03_find_file_for_source_id_for_dummies.py 1934920562560809728
+    python 03_find_file_for_source_id.py 1934920562560809728
 
 How it works:
   1. source_id -> region folder                          (as in 01)

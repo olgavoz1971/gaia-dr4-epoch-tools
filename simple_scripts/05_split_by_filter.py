@@ -2,7 +2,7 @@
 """
 05 -- Split a light-curve VOTable (made by 04) into one VOTable per filter.
 
-    python 05_split_by_filter_for_dummies.py lc_1935008974466198016.vot
+    python 05_split_by_filter.py lc_1935008974466198016.vot
     -> lc_1935008974466198016_G.vot  lc_1935008974466198016_Gbp.vot  lc_1935008974466198016_Grp.vot
 
 Which column belongs to which filter is NOT decided here. ESA's PHOTCAL groups

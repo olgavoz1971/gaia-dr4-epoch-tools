@@ -1,5 +1,5 @@
 """
-dr4_tools.py -- the few small functions the "for dummies" scripts share.
+dr4_tools.py -- the few small functions the simple scripts share.
 
 Every function is short and commented. Read them in this order:
     hp_address()      source_id -> HEALPix address string        (used by 01)

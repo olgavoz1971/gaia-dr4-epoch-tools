@@ -3,10 +3,10 @@
 04 -- Extract the epoch photometry (light curve) of one star into a file.
 
 From the ESA server (finds the file itself; downloads only a few MB):
-    python 04_extract_light_curve_for_dummies.py 1934920562560809728
+    python 04_extract_light_curve.py 1934920562560809728
 
 From a parquet file you already have (pure astropy, no network):
-    python 04_extract_light_curve_for_dummies.py 1934920562560809728 --file EpochPhotometry_3112_002_001.parquet
+    python 04_extract_light_curve.py 1934920562560809728 --file EpochPhotometry_3112_002_001.parquet
 
 Output: lc_<source_id>.vot -- a VOTable annotated as the Gaia team ships it:
   * header = the VOTable stored in the parquet footer, kept byte for byte
@@ -45,7 +45,7 @@ if args.file:
 else:
     # ---- remote file: first find which file holds the star (see 03) ...
     import importlib
-    finder = importlib.import_module("03_find_file_for_source_id_for_dummies")
+    finder = importlib.import_module("03_find_file_for_source_id")
     found = finder.find_file(args.source_id)
     if found is None:
         raise SystemExit(f"{args.source_id}: no DR4 epoch photometry")

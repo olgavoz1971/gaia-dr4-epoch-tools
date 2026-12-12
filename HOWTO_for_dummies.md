@@ -38,8 +38,8 @@ pip install -r requirements.txt       # astropy, pyarrow, duckdb, pandas
 ## 2. Which region is my star in?
 
 ```bash
-cd for_dummies
-python 01_region_for_source_id_for_dummies.py 1934933417400925056
+cd simple_scripts
+python 01_region_for_source_id.py 1934933417400925056
 ```
 You see the HEALPix pixel hidden in the source_id, the region (`3112`) and how
 many files that region has. Only the file list (2.6 MB) is downloaded, once.
@@ -53,7 +53,7 @@ written as "face + 12 digits 0-3" starts with the region name. Details:
 ## 3. Look inside a parquet file without downloading it
 
 ```bash
-python 02_parquet_footer_for_dummies.py data/region=3112/sector_002/EpochPhotometry_3112_002_001.parquet
+python 02_parquet_footer.py data/region=3112/sector_002/EpochPhotometry_3112_002_001.parquet
 ```
 Reads only the footer (16 KB of a 233 MB file) and prints the 23 columns, the
 number of rows (3.75 million), the 2 row groups and their source_id ranges.
@@ -64,7 +64,7 @@ Works on a local file too: give its path.
 ## 4. Which file holds my star?
 
 ```bash
-python 03_find_file_for_source_id_for_dummies.py 1934933417400925056
+python 03_find_file_for_source_id.py 1934933417400925056
 ```
 It reads the footers of the region's files one by one (they are sorted by
 source_id) and stops at the file whose range contains the star. Traffic: a few
@@ -75,7 +75,7 @@ hundred KB.
 ## 5. Get the light curve of one star
 
 ```bash
-python 04_extract_light_curve_for_dummies.py 1934933417400925056
+python 04_extract_light_curve.py 1934933417400925056
 ```
 Result: **`lc_1934933417400925056.vot`, a VOTable annotated as the Gaia team
 ships it**:
@@ -97,7 +97,7 @@ UCDs and params lost).
 
 Already have the parquet file? Then no network at all:
 ```bash
-python 04_extract_light_curve_for_dummies.py 1934933417400925056 --file EpochPhotometry_3112_002_001.parquet
+python 04_extract_light_curve.py 1934933417400925056 --file EpochPhotometry_3112_002_001.parquet
 ```
 
 Open it in Python:
@@ -116,7 +116,7 @@ plt.plot(lc["g_obs_time"], lc["g_mag"], "."); plt.gca().invert_yaxis(); plt.show
 ## 5b. One VOTable per filter (G, BP, RP)
 
 ```bash
-python 05_split_by_filter_for_dummies.py lc_1934933417400925056.vot
+python 05_split_by_filter.py lc_1934933417400925056.vot
 # -> lc_1934933417400925056_G.vot, ..._Gbp.vot, ..._Grp.vot
 ```
 Which column belongs to which filter is not our guess: ESA's PHOTCAL groups
@@ -205,7 +205,7 @@ duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{file
   always fine** (all our scripts, DuckDB, astropy `filters=`). Only code that
   reads one row group at a time (`ParquetFile.read_row_group(0)`) would see half
   a light curve. Files never split a star: each file starts with a new source_id.
-  See it yourself: `python 03_find_file_for_source_id_for_dummies.py 1935008974466198016`
+  See it yourself: `python 03_find_file_for_source_id.py 1935008974466198016`
   answers "row group 0, 1".
 * **ESA's parquet files are VOTables in disguise.** The footer of every DR4
   parquet file holds a full VOTable header without data (IVOA "VOTable-Parquet").

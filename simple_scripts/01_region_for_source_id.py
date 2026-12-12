@@ -2,8 +2,8 @@
 """
 01 -- Which region folder holds the epoch photometry of my star?
 
-    python 01_region_for_source_id_for_dummies.py 1934920562560809728
-    python 01_region_for_source_id_for_dummies.py 1934920562560809728 4295806720
+    python 01_region_for_source_id.py 1934920562560809728
+    python 01_region_for_source_id.py 1934920562560809728 4295806720
 
 No data is downloaded except the list of files (2.6 MB, only the first time).
 """
@@ -40,4 +40,4 @@ for arg in sys.argv[1:]:
     print(f"files            {len(in_region)} files in {', '.join(sectors)}, "
           f"{sum(s for p, s in in_region)/1e9:.1f} GB")
     print(f"first file       {in_region[0][0]}")
-    print("-> to find the exact file, run 03_find_file_for_source_id_for_dummies.py\n")
+    print("-> to find the exact file, run 03_find_file_for_source_id.py\n")
