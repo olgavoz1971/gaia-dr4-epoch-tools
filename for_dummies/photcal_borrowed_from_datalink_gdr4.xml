@@ -1,0 +1,51 @@
+<!--
+  PHOTCAL groups BORROWED VERBATIM from ESA's Gaia DR4 DataLink service.
+  They are NOT part of the DR4 parquet files (whose footer VOTable has no
+  PHOTCAL) and they are NOT written or edited by us: this is the photometric
+  annotation as the Gaia team ships it with DataLink, oddities included.
+
+  Source request (retrieved 2026-12-08):
+    https://gea.esac.esa.int/data-server/data?ID=Gaia+DR4+1936512041221649536&RETRIEVAL_TYPE=EPOCH_PHOTOMETRY&LINKING_PARAMETER=SOURCE_ID
+  Lines 102-138 of the response, copied byte for byte.
+
+  Caveat: taken from ONE source's response. That these groups are the same for
+  every DR4 source is assumed (they describe the G, BP, RP passbands), not yet
+  verified against other DataLink responses.
+-->
+<GROUP name="PHOTCAL" ID="phot_sys-G" ucd="phot" utype="PhotDM:PhotCal">
+<DESCRIPTION>Gaia G filter, DR4</DESCRIPTION>
+    <FIELDref ref="g_flux"/>
+    <FIELDref ref="g_flux_error"/>
+    <FIELDref ref="g_flux_over_error"/>
+    <FIELDref ref="g_mag"/>
+    <FIELDref ref="g_n_obs"/>
+    <FIELDref ref="g_obs_time"/>
+<PARAM name="filterIdentifier" ucd="meta.id;instr.filter" utype="photDM:PhotometryFilter.identifier" datatype="char" arraysize="*" value="GAIA/GAIA4.G"/>
+<PARAM name="zeroPointFlux" ucd="phot.mag;arith.zp" utype="photDM:PhotCal.zeroPoint.flux.value" datatype="float" unit="Jy" value="3328.164"/>
+<PARAM name="magnitudeSystem" ucd="meta.code" utype="photDM:PhotCal.magnitudeSystem.type" datatype="char" arraysize="*" value="Vega"/>
+<PARAM name="effectiveWavelength" ucd="em.wl.effective" utype="photDM:PhotometryFilter.spectralLocation.value" datatype="float" unit="Angstrom" value="6395.0"/>
+</GROUP>
+<GROUP name="PHOTCAL" ID="phot_sys-Gbp" ucd="phot" utype="PhotDM:PhotCal">
+<DESCRIPTION>Gaia G_BP filter, DR4</DESCRIPTION>
+    <FIELDref ref="bp_flux"/>
+    <FIELDref ref="bp_flux_error"/>
+    <FIELDref ref="bp_flux_over_error"/>
+    <FIELDref ref="bp_mag"/>
+    <FIELDref ref="bp_obs_time"/>
+<PARAM name="filterIdentifier" ucd="meta.id;instr.filter" utype="photDM:PhotometryFilter.identifier" datatype="char" arraysize="*" value="GAIA/GAIA4.Gbp"/>
+<PARAM name="zeroPointFlux" ucd="phot.mag;arith.zp" utype="photDM:PhotCal.zeroPoint.flux.value" datatype="float" unit="Jy" value="3663.729"/>
+<PARAM name="magnitudeSystem" ucd="meta.code" utype="photDM:PhotCal.magnitudeSystem.type" datatype="char" arraysize="*" value="Vega"/>
+<PARAM name="effectiveWavelength" ucd="em.wl.effective" utype="photDM:PhotometryFilter.spectralLocation.value" datatype="float" unit="Angstrom" value="5202.0"/>
+</GROUP>
+<GROUP name="PHOTCAL" ID="phot_sys-Grp" ucd="phot" utype="PhotDM:PhotCal">
+<DESCRIPTION>Gaia G_RP filter, DR4</DESCRIPTION>
+    <FIELDref ref="rp_flux"/>
+    <FIELDref ref="rp_flux_error"/>
+    <FIELDref ref="rp_flux_over_error"/>
+    <FIELDref ref="rp_mag"/>
+    <FIELDref ref="rp_obs_time"/>
+<PARAM name="filterIdentifier" ucd="meta.id;instr.filter" utype="photDM:PhotometryFilter.identifier" datatype="char" arraysize="*" value="GAIA/GAIA4.Grp"/>
+<PARAM name="zeroPointFlux" ucd="phot.mag;arith.zp" utype="photDM:PhotCal.zeroPoint.flux.value" datatype="float" unit="Jy" value="2620.688"/>
+<PARAM name="magnitudeSystem" ucd="meta.code" utype="photDM:PhotCal.magnitudeSystem.type" datatype="char" arraysize="*" value="Vega"/>
+<PARAM name="effectiveWavelength" ucd="em.wl.effective" utype="photDM:PhotometryFilter.spectralLocation.value" datatype="float" unit="Angstrom" value="7856.5"/>
+</GROUP>

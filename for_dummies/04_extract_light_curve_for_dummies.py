@@ -8,10 +8,17 @@ From the ESA server (finds the file itself; downloads only a few MB):
 From a parquet file you already have (pure astropy, no network):
     python 04_extract_light_curve_for_dummies.py 1934920562560809728 --file EpochPhotometry_3112_002_001.parquet
 
-Output: lc_<source_id>.vot -- a VOTable with ESA's own header: RELEASE and
-    CITATION params, and unit, UCD and description for every column.
-    Read it with astropy:  Table.read("lc_<source_id>.vot")
-    Other formats if you must: --out name.ecsv or name.csv (units kept, UCDs/params not).
+Output: lc_<source_id>.vot -- a VOTable annotated as the Gaia team ships it:
+  * header = the VOTable stored in the parquet footer, kept byte for byte
+    (TIMESYS, PARAMs, FIELDs with unit, UCD, utype, description);
+  * PHOTCAL groups (G, BP, RP: filter id, zero-point flux, magnitude system,
+    wavelength) BORROWED from ESA's DataLink service, because the parquet files
+    do not contain them. Not invented, not corrected by us: copied verbatim from
+    a DataLink response, see photcal_borrowed_from_datalink_gdr4.xml for the
+    exact source. Use --no-photcal for a VOTable with parquet metadata only.
+  Read it with astropy:  Table.read("lc_<source_id>.vot")  (columns, units, UCDs)
+  or astropy.io.votable.parse(...) to see the PARAMs, TIMESYS and GROUPs too.
+  Other formats if you must: --out name.ecsv or name.csv (units kept, the rest lost).
 """
 import argparse
 
@@ -24,6 +31,8 @@ ap.add_argument("source_id", type=int)
 ap.add_argument("--file", help="local parquet file to read instead of the server")
 ap.add_argument("--out", help="output file (default lc_<source_id>.vot)")
 ap.add_argument("--binary", action="store_true", help="VOTable data as BINARY2 (smaller, not human-readable)")
+ap.add_argument("--no-photcal", action="store_true",
+                help="do not add the PHOTCAL groups borrowed from DataLink (parquet metadata only)")
 args = ap.parse_args()
 out = args.out or f"lc_{args.source_id}.vot"
 
@@ -59,7 +68,8 @@ if len(table) == 0:
 
 table.sort("transit_id")
 if out.endswith((".vot", ".xml")):
-    write_votable(table, footer.metadata, out, binary=args.binary)   # ESA's full VOTable header
+    write_votable(table, footer.metadata, out, binary=args.binary,   # ESA's header, verbatim,
+                  photcal=not args.no_photcal)                        # + DataLink PHOTCAL
 else:
     add_units(table, footer.metadata)     # units + descriptions for ECSV/CSV
     table.write(out, overwrite=True)

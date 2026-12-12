@@ -151,33 +151,74 @@ def add_units(table, kv_metadata):
 
 
 # ------------------------------------------------------------------ VOTable output
-def write_votable(table, kv_metadata, out, binary=False):
-    """
-    Write an astropy Table as a VOTable that carries ESA's own header.
+PHOTCAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "photcal_borrowed_from_datalink_gdr4.xml")
+NO_DATA_COMMENT = "<!-- Metadata-only TABLE - no DATA element -->"
 
-    The parquet footer holds a complete VOTable without data (RESOURCE, PARAMs
-    such as RELEASE and CITATION, and a FIELD per column with unit, UCD and
-    description). We fill exactly that VOTable with our rows, so nothing of the
-    official metadata is lost or re-typed by us.
-    binary=True writes the data as BINARY2 (smaller); default is readable XML.
+
+def write_votable(table, kv_metadata, out, binary=False, photcal=True):
     """
+    Write the rows of one star as a VOTable whose header is ESA's, unchanged.
+
+    1. HEADER: the VOTable that ESA stored in the parquet footer
+       ('IVOA.VOTable-Parquet.content'), kept as TEXT, byte for byte: RESOURCE,
+       TIMESYS, PARAMs, FIELDs with units, UCDs, utypes, descriptions.
+       We never parse and re-serialise it (that would let a library add or
+       change attributes).
+    2. PHOTCAL (photcal=True): the parquet footer has NO photometric
+       annotation. ESA's DataLink service has it: three PHOTCAL groups (G, BP,
+       RP: filter id, zero-point flux, magnitude system, wavelength).
+       As a documented last resort we insert those groups exactly as DataLink
+       ships them, from photcal_borrowed_from_datalink_gdr4.xml (provenance
+       inside). They are NOT ours and NOT corrected, oddities included.
+       Their FIELDref elements point to FIELD IDs, which the footer FIELDs do
+       not have; so ID="<name>" is added to exactly the 16 referenced FIELDs,
+       as DataLink itself does. These are the only two additions.
+    3. DATA: the rows, encoded by astropy (TABLEDATA, or BINARY2 if
+       binary=True), put where the footer says "Metadata-only TABLE - no DATA
+       element" (that comment is replaced, since the table now has data).
+    """
+    import re
     import numpy as np
     from astropy.io.votable import parse
+
     content = (kv_metadata or {}).get(b"IVOA.VOTable-Parquet.content")
-    if content is None:                                    # no header: plain VOTable
-        table.write(out, format="votable", overwrite=True)
-        return
+    if content is None:
+        raise ValueError("no VOTable header in this parquet file")
+    header = content.decode("utf-8")
+    if header.count(NO_DATA_COMMENT) != 1:
+        raise ValueError("unexpected footer layout: cannot place the DATA element")
+
+    # --- 3. encode the rows with astropy (only the <DATA> part is kept)
     votable = parse(io.BytesIO(content))
     element = votable.get_first_table()
     element.create_arrays(nrows=len(table))
     for name in element.array.dtype.names:
         column = table[name]
         if column.dtype == object:     # variable-length arrays (the *_flags columns):
-            # astropy's VOTable writer wants every cell as a masked array
-            for i, cell in enumerate(column):
+            for i, cell in enumerate(column):           # astropy wants masked cells
                 element.array.data[name][i] = np.ma.masked_array(cell, mask=np.zeros(len(cell), bool))
             continue
         element.array[name] = column
         if hasattr(column, "mask"):
             element.array.mask[name] = column.mask
-    votable.to_xml(out, tabledata_format="binary2" if binary else None)
+    buffer = io.BytesIO()
+    votable.to_xml(buffer, tabledata_format="binary2" if binary else None)
+    encoded = buffer.getvalue().decode("utf-8")
+    data_block = encoded[encoded.index("<DATA>"):encoded.index("</DATA>") + len("</DATA>")]
+
+    # --- 2. borrowed PHOTCAL groups + the FIELD IDs their FIELDrefs need
+    insert = data_block
+    if photcal:
+        borrowed = open(PHOTCAL_FILE, encoding="utf-8").read()
+        groups = borrowed[borrowed.index("<GROUP"):].rstrip() + "\n"
+        for name in sorted(set(re.findall(r'<FIELDref ref="([^"]+)"', groups))):
+            tag = f'<FIELD name="{name}"'
+            if header.count(tag) != 1:
+                raise ValueError(f"footer has no unique FIELD {name}")
+            header = header.replace(tag, f'<FIELD ID="{name}" name="{name}"')
+        insert = groups + data_block
+
+    # --- 1. ESA's header text with the DATA (and PHOTCAL) in place
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(header.replace(NO_DATA_COMMENT, insert))

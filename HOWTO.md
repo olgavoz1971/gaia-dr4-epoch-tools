@@ -50,8 +50,30 @@ data/region=<R>/sector_<SSS>/EpochPhotometry_<R>_<SSS>_<FFF>.parquet
   description) with no DATA element. astropy: `Table.read(f, format="parquet.votable")`
   (no row filter there; for one star use `format="parquet", filters=...` and
   re-attach the header). `dr4_tools.write_votable()` fills ESA's header with
-  the rows and writes a VOTable (TABLEDATA or BINARY2). Check the DR4
+  the rows and writes a VOTable (TABLEDATA or BINARY2). The footer's time
+  system is a `TIMESYS` (BARYCENTER, TCB, timeorigin 2455197.5) referenced by
+  the three `*_obs_time` FIELDs. Check the DR4
   documentation for the zero point of the time columns.
+
+### Annotation: parquet footer vs DataLink
+
+The parquet footer and ESA's DataLink response (`RETRIEVAL_TYPE=EPOCH_PHOTOMETRY`)
+give the same units, UCDs, utypes and descriptions for all 23 columns, but
+only **DataLink has the three PHOTCAL groups** (PhotDM: filter identifier
+`GAIA/GAIA4.G|Gbp|Grp`, zero-point flux in Jy, Vega system, wavelength).
+DataLink also differs in form: source_id/solution_id as PARAMs, VOTable 1.4,
+lower-case PARAM names with UCDs, `short` flags.
+
+Policy of these tools: **nothing is invented or corrected**.
+`dr4_tools.write_votable()` writes the footer VOTable as text, byte for byte,
+and puts the data where the footer says "no DATA element". As a documented
+last resort it inserts the PHOTCAL groups **copied verbatim** from one DataLink
+response (`for_dummies/photcal_borrowed_from_datalink_gdr4.xml`, request URL
+and date inside) and adds `ID="<name>"` to the 16 FIELDs their FIELDrefs point
+to, as DataLink does. Nothing else is added; tested by removing these three
+insertions and comparing with the footer text (identical). `--no-photcal`
+gives the parquet metadata only. Open: the groups come from one source's
+response; that they are identical for all sources is assumed, not verified.
 
 ## 3. Granularity: row groups and pages
 

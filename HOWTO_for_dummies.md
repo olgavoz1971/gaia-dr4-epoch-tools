@@ -77,9 +77,20 @@ hundred KB.
 ```bash
 python 04_extract_light_curve_for_dummies.py 1934933417400925056
 ```
-Result: **`lc_1934933417400925056.vot`, a VOTable** with all 23 columns and
-ESA's own header: the RELEASE and CITATION params, and unit, UCD and description
-for every column. Only ~5 MB is downloaded (DuckDB reads just the pieces of the
+Result: **`lc_1934933417400925056.vot`, a VOTable annotated as the Gaia team
+ships it**:
+* the header ESA stored inside the parquet file, kept **exactly** as it is
+  (time system, RELEASE and CITATION params, unit, UCD and description for
+  every column);
+* the **PHOTCAL** groups (filter, zero-point flux, magnitude system, wavelength
+  for G, BP, RP). These are **not in the parquet files**; they come from ESA's
+  DataLink service, copied word for word (file
+  `photcal_borrowed_from_datalink_gdr4.xml` says exactly from where). We do
+  not write or correct them. Don't want them? Add `--no-photcal`.
+
+Note: PHOTCAL describes the magnitude system (how to turn `g_mag` into Jy).
+It does **not** tell how `g_flux` [e-/s] was turned into `g_mag`; that
+calibration is not published in either file. Only ~5 MB is downloaded (DuckDB reads just the pieces of the
 file around the star). `--binary` writes the data as BINARY2 (2.5x smaller).
 Other formats only if you must: `--out lc.ecsv` or `--out lc.csv` (units kept,
 UCDs and params lost).
