@@ -98,6 +98,12 @@ publishes the whole epoch photometry as 33,470 parquet files on its CDN:
 Our scripts read the parquet files and, as a documented last resort, add
 the PHOTCAL groups copied from a DataLink response (see step 5).
 
+**Many stars, not all?** It depends on how many stars per file you need.
+A file is read in "pages" of ~20,000 rows (hundreds of stars each), and a
+page must be downloaded if *any* of its stars is needed. A few stars per file:
+read just their pages (cheap). Hundreds per file: download whole files.
+Numbers and a table for choosing: HOWTO.md, section 4.
+
 ---
 
 ## 1. Install (once)

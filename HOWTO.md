@@ -117,10 +117,80 @@ regions 000 and 3112: a full file has **~3.75 M rows in 2 row groups**
 * **For one star, remote reading is cheap**: DuckDB (`httpfs`) extracting one
   star from a remote file received **~5 MB** of a 233 MB file (measured on the
   network interface), i.e. it skips pages, not only row groups.
-  Whether this also pays off for ~70 scattered EBs per file (the bulk case)
-  has **not** been measured; see the findings in `docs/`.
 
-## 4. Bulk extraction: `bulk/eb_epoch_download.py`
+### Pages and the page index
+
+Inside a row group each column is a **column chunk**, cut into **data pages**;
+a page is compressed as one block, so it is the **smallest unit a reader can
+fetch** (one page of one column). The files carry a **page index**
+(`ColumnIndex`: min/max per page; `OffsetIndex`: byte offset, size and first
+row of every page), stored next to the footer. With it a reader prunes row
+groups by the footer statistics, then pages by the page index, and fetches
+only the matching pages of the projected columns by HTTP range requests.
+
+Measured in `EpochPhotometry_3112_002_001.parquet`, row group 0 (pyarrow does
+not expose page locations; we decoded the Thrift `OffsetIndex` directly):
+
+| | |
+|---|---|
+| page index present | yes (`has_column_index`, `has_offset_index` for all columns) |
+| pages per column chunk | 108 (one list column: 111) for 2,150,100 rows |
+| rows per page | ~20,000, **page boundaries aligned across columns** |
+| one row slice (20,000 rows × 23 columns) | ~1.2 MB compressed |
+| sources per page | ~290 (3.75 M rows / 54,285 sources = 69 rows per source on average; median 2) |
+| largest columns per row group | `transit_id` 13.5 MB, `*_obs_time` ~9 MB, fluxes/errors/mags 6–8 MB; `source_id` only 0.1 MB |
+
+So the minimum cost of **one star is one page per projected column**, ~1.2 MB
+for all 23 columns (or ~2.4 MB if it crosses a page or row-group boundary);
+DuckDB actually received ~5 MB (footer, page index, merged ranges).
+
+## 4. Which retrieval method? Whole files vs pages vs DataLink
+
+Two costs: **traffic** and **time**. A page holds hundreds of sources, so a
+page must be fetched if *any* of them is a target. With `t` targets per file
+scattered at random over `P` row slices (~216 per full file: 2 × 108),
+
+    share of the file to fetch  ≈  1 − exp(−t / P)
+
+Checked against an exact computation (which pages hold which rows) on file
+3112_002_001 (54,285 sources):
+
+| targets in the file | formula | exact |
+|---|---|---|
+| 1 star | 0.5 % | 1.2 MB = 0.5 % |
+| 5 (0.01 % of sources) | 2 % | 3 % |
+| 45 EBs (0.08 % of sources, 0.24 % of rows) | 19 % | 22 % |
+| 54 (0.1 %) | 22 % | 25 % |
+| 162 (0.3 %) | 53 % | 58 % |
+| 542 (1 %) | 92 % | 93 % |
+
+Rule of thumb: **compare the targets per file with ~200 (the number of row
+slices).** For a class of `N` stars spread over the sky, `t ≈ N / 33,470`.
+
+| class size N | targets per file t | page-level traffic | what to use |
+|---|---|---|---|
+| ≲ 10⁴ | < 1 (most files have **no** target) | footer + a few MB per touched file; untouched files cost nothing | per star: `simple_scripts/04` (remote) or DataLink when it works |
+| 10⁵ – 10⁶ | 3 – 30 | 1.5 – 13 % of 7.07 TB (0.1 – 0.9 TB) | page-level reading saves a lot of traffic; **test the time first** |
+| ~2.4 × 10⁶ (EBs) | ~71 | ~28 % (~2 TB) | either; we downloaded whole files (simple, robust, CDN-friendly) |
+| ≳ 10⁷ | ≳ 300 | > 75 % | whole files (`bulk/eb_epoch_download.py`) |
+
+Notes:
+* **Column projection** cuts traffic further: e.g. only `g_obs_time`, `g_flux`,
+  `g_flux_error` is ~25 MB of ~133 MB per row group; `transit_id` alone is the
+  largest column.
+* **Time is not traffic.** Page-level reading needs ~1 range request per
+  target per column (a few × 10⁷ requests for the EBs, ~70 KB each); at
+  ~85 MB/s that is ~1,000 requests per second in flight. Whether the CDN
+  allows that has **not** been tested; whole-file downloads are bandwidth-bound
+  and predictable.
+* Assumptions: targets spread at random in file order; page sizes measured in
+  one file (region 3112) — check another file before relying on it.
+* EB light curves are ~70–80 rows on average (section 6), not much longer
+  than the average source (69 rows in file 3112_002_001); the row share of a
+  class barely matters, the **number of stars per file** does.
+
+## 5. Bulk extraction
+: `bulk/eb_epoch_download.py`
 
 Decision (see `docs/eb_epoch_photometry_findings_for_agent.md`): download every
 whole file, filter locally against the target ids, delete the raw file.
@@ -185,7 +255,31 @@ drops 40 % of connections and a Ctrl+C mid-run: result identical to a clean run
 | output, region 3112 sector 002 | 5.1 MB for 10 files, 482 EBs |
 | expected output total | ~20–40 GB |
 
-## 5. Merging / reading the output
+## 6. EB light-curve lengths
+
+Transits per EB (rows of epoch photometry per source in the bulk output),
+measured on the fast host on 2026-12-12 with **about half of the files done**:
+
+| | |
+|---|---|
+| EBs with epoch photometry | 1,270,874 (53 % of the 2,392,500 ids) |
+| transits per EB: median | 73 |
+| mean | 79.3 |
+| min / max | 21 / 299 |
+
+* Region-dependent (Gaia scanning law): the 45 EBs in
+  `EpochPhotometry_3112_002_001.parquet` (AA And field) have ~198 transits on
+  average — 2.5× typical. Do not generalise from one file.
+* Minimum 21: no EB with fewer transits; plausibly a minimum number of epochs
+  for the classification (not checked against the DR4 documentation).
+* All sources (one file, 3112_002_001): mean 69, median 2 transits per source.
+* To be updated when the run is complete. Query:
+  ```python
+  duckdb.sql("""SELECT count(*) n_eb, median(n), avg(n), min(n), max(n) FROM
+      (SELECT source_id, count(*) n FROM read_parquet('OUT/eb/**/*.parquet') GROUP BY source_id)""")
+  ```
+
+## 7. Merging / reading the output
 
 ```python
 import duckdb
@@ -194,7 +288,7 @@ rel.filter("source_id = 1934933417400925056").show()
 ```
 To produce one file: `COPY (SELECT * FROM read_parquet(...) ORDER BY source_id, transit_id) TO 'all_eb.parquet' (COMPRESSION zstd)`.
 
-## 6. Things that did not work (so you need not try)
+## 8. Things that did not work (so you need not try)
 
 * **DataLink** (`gea.esac.esa.int/data-server/data`, astroquery
   `Gaia.load_data`): ~30 s per star, frequent HTTP 500 / connection resets in
