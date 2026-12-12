@@ -22,6 +22,55 @@ Where the files are (open it in a browser to look around):
 
 ---
 
+## 0b. Two ways to get epoch data: DataLink (one star) and parquet (everything)
+
+**DataLink** is ESA's service for the per-source products of Gaia DR4: you give
+a `source_id` and a product type (`RETRIEVAL_TYPE`) and get a VOTable back.
+DR4 has many kinds of epoch data. The retrieval types that astroquery 0.4.12
+knows for DR4 (`astroquery.gaia.conf.VALID_DATALINK_RETRIEVAL_TYPES`):
+
+| epoch data | other per-source products |
+|---|---|
+| `EPOCH_PHOTOMETRY` — **the one this repository is about** | `MEAN_SPECTRUM_XP`, `MEAN_SPECTRUM_XP_GRAVLENS` |
+| `EPOCH_PHOTOMETRY_CCD` | `MEAN_SPECTRUM_RVS` |
+| `EPOCH_PHOTOMETRY_CROWDED_FIELD` | `MCMC_GSP_PHOT`, `MCMC_MSC` |
+| `EPOCH_ASTROMETRY`, `EPOCH_ASTROMETRY_BRIGHT`, `EPOCH_ASTROMETRY_CROWDED_FIELD` | `CROWDED_FIELD_IMAGE`, `RESIDUAL_IMAGE` |
+| `EPOCH_SPECTRUM_XP`, `EPOCH_SPECTRUM_XP_SSO`, `EPOCH_SPECTRUM_XP_CROWDING` | |
+| `EPOCH_SPECTRUM_RVS` | |
+| `EPOCH_PARAMETERS_RVS_SINGLE`, `EPOCH_PARAMETERS_RVS_DOUBLE` | |
+| `EPOCH_FLAGS_VARI`, `EPOCH_FLAGS_NSS` | |
+| `EPOCH_IMAGE` | |
+
+What each product contains: see the Gaia DR4 documentation. Not every source has every product.
+
+**Which products exist for my star?** Ask the DataLink "links" service; it
+answers with a VOTable listing them (not yet tried for DR4: the server was down):
+```bash
+curl "https://gea.esac.esa.int/data-server/datalink/links?ID=Gaia+DR4+1936512041221649536" -o links.xml
+```
+
+**The epoch photometry of one star** (this worked on 2026-12-08: a VOTable with
+the light curve, ESA's units, UCDs and the PHOTCAL groups):
+```bash
+curl "https://gea.esac.esa.int/data-server/data?ID=Gaia+DR4+1936512041221649536&RETRIEVAL_TYPE=EPOCH_PHOTOMETRY&LINKING_PARAMETER=SOURCE_ID" -o AA_epoch.xml
+```
+Another epoch product: change `RETRIEVAL_TYPE`, e.g. `EPOCH_PHOTOMETRY_CCD`.
+
+**For many stars, use the parquet files instead.** DataLink gives one star per
+request (~30 s each in our tests) and was often unavailable (HTTP 500). ESA also
+publishes the whole epoch photometry as 33,470 parquet files on its CDN:
+
+| | DataLink | parquet files (this repository) |
+|---|---|---|
+| amount | one star per request | everything (~7 TB), or any star in seconds |
+| annotation | VOTable with PHOTCAL groups | VOTable header in each file, **without PHOTCAL** |
+| availability | was often down during our work | CDN, always up so far |
+
+Our scripts read the parquet files and, as a documented last resort, add
+the PHOTCAL groups copied from a DataLink response (see step 5).
+
+---
+
 ## 1. Install (once)
 
 You need Linux (or macOS), Python 3.9 or newer, and `curl`.

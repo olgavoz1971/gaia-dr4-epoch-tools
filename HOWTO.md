@@ -12,6 +12,20 @@ collects the facts the scripts rely on, with how each was established.
 | Programmatic listing (S3-style XML) | `https://gaia-dr4.eu-1.cdn77-storage.com/?prefix=Gaia/gdr4/...&delimiter=/` — pages of 1000 keys, `IsTruncated`, continue with `marker=<last key>` |
 | Eclipsing binaries table | `https://cdn.gea.esac.esa.int/Gaia/gdr4/Variability/VariEclipsingBinary/` (1,788 files, 0.40 GB, `_MD5SUM.txt`) |
 
+| DataLink, one product of one source | `https://gea.esac.esa.int/data-server/data?ID=Gaia+DR4+<source_id>&RETRIEVAL_TYPE=<type>&LINKING_PARAMETER=SOURCE_ID` (worked 2026-12-08 for `EPOCH_PHOTOMETRY`: BINARY2 VOTable incl. PHOTCAL) |
+| DataLink, list of a source's products | `https://gea.esac.esa.int/data-server/datalink/links?ID=Gaia+DR4+<source_id>` (untested for DR4) |
+
+DR4 retrieval types known to astroquery 0.4.12 (`conf.VALID_DATALINK_RETRIEVAL_TYPES`):
+EPOCH_PHOTOMETRY, EPOCH_PHOTOMETRY_CCD, EPOCH_PHOTOMETRY_CROWDED_FIELD,
+EPOCH_ASTROMETRY, EPOCH_ASTROMETRY_BRIGHT, EPOCH_ASTROMETRY_CROWDED_FIELD,
+EPOCH_SPECTRUM_XP, EPOCH_SPECTRUM_XP_SSO, EPOCH_SPECTRUM_XP_CROWDING,
+EPOCH_SPECTRUM_RVS, EPOCH_PARAMETERS_RVS_SINGLE, EPOCH_PARAMETERS_RVS_DOUBLE,
+EPOCH_FLAGS_VARI, EPOCH_FLAGS_NSS, EPOCH_IMAGE, MEAN_SPECTRUM_XP,
+MEAN_SPECTRUM_XP_GRAVLENS, MEAN_SPECTRUM_RVS, MCMC_GSP_PHOT, MCMC_MSC,
+CROWDED_FIELD_IMAGE, RESIDUAL_IMAGE (linking parameters: SOURCE_ID, TRANSIT_ID, IMAGE_ID).
+For EPOCH_PHOTOMETRY, DataLink and the parquet file agree completely for
+source 1936512041221649536 (all 137 transits, 20 columns identical).
+
 `cdn.gea.esac.esa.int/?prefix=...` returns the browser page, not a listing;
 use the cdn77-storage host for listings.
 All other DR4 tables are under `Gaia/gdr4/` in the same layout (e.g.
