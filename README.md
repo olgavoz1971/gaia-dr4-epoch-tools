@@ -25,6 +25,7 @@ bulk/                       the big job
   get_eb_ids.sh             download the DR4 eclipsing-binary table (0.4 GB) -> eb_ids.parquet
   eb_epoch_download.py      all files -> keep EB rows -> delete raw; resumable, survives network drops;
                             outputs keep ESA's VOTable header (VOTable-Parquet)
+  add_votable_header.py     puts that header into outputs of older versions (before 4022644)
 
 docs/                       background and the reasoning behind the bulk method
   gaia_dr4_epoch_photometry_healpix.md        from source_id to region, explained

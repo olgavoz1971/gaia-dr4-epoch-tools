@@ -88,6 +88,12 @@ output is VOTable-Parquet like ESA's files (needs DuckDB >= 1.1).
 | free disk < `--min-free-gb` (20) | waits |
 | different id list in same `--out` | refuses (`ids_fingerprint.txt`), `--force` overrides |
 
+Outputs written by versions before commit `4022644` lack the header:
+`bulk/add_votable_header.py --out OUT` adds it afterwards (local, takes the
+header from one ESA file's 16 KB footer; rewrites each file atomically with a
+row-count check; skips files that have it; safe to rerun). The header of a
+region-000 file and a region-3112 file are byte-identical.
+
 Files in `OUT/`: `files.tsv` (file list, made once), `done.tsv`, `failed.tsv`,
 `log.txt`, `ids_fingerprint.txt`, `tmp/`, `eb/`.
 

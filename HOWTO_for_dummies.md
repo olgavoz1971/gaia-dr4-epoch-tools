@@ -140,6 +140,12 @@ from astropy.table import Table
 t = Table.read("EpochPhotometry_3112_002_001_eb.parquet", format="parquet.votable")
 print(t["g_flux"].unit, t["g_flux"].meta["ucd"])
 ```
+Started your run with an older version of the script (before December 12,
+2026)? Then your files lack that header. Add it afterwards, no download needed:
+```bash
+python add_votable_header.py --out ~/gdr4_eb
+```
+
 Count everything at once (DuckDB is fastest for millions of rows):
 ```python
 import os, duckdb
