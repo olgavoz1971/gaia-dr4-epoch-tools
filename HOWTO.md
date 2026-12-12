@@ -70,7 +70,8 @@ and puts the data where the footer says "no DATA element". As a documented
 last resort it inserts the PHOTCAL groups **copied verbatim** from one DataLink
 response (`for_dummies/photcal_borrowed_from_datalink_gdr4.xml`, request URL
 and date inside) and adds `ID="<name>"` to the 16 FIELDs their FIELDrefs point
-to, as DataLink does. Nothing else is added; tested by removing these three
+to, as DataLink does. Nothing else is added (inserted lines are only
+re-indented to the footer's 2-space layout; base64 wrapped at 76 characters); tested by removing these three
 insertions and comparing with the footer text (identical). `--no-photcal`
 gives the parquet metadata only. Open: the groups come from one source's
 response; that they are identical for all sources is assumed, not verified.

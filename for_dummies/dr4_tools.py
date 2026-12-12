@@ -174,6 +174,9 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True):
        Their FIELDref elements point to FIELD IDs, which the footer FIELDs do
        not have; so ID="<name>" is added to exactly the 16 referenced FIELDs,
        as DataLink itself does. These are the only two additions.
+       Layout only: inserted lines are indented like the footer (2 spaces per
+       level) and BINARY2 base64 is wrapped at 76 characters. Whitespace
+       between XML elements and inside base64 carries no information.
     3. DATA: the rows, encoded by astropy (TABLEDATA, or BINARY2 if
        binary=True), put where the footer says "Metadata-only TABLE - no DATA
        element" (that comment is replaced, since the table now has data).
@@ -219,6 +222,43 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True):
             header = header.replace(tag, f'<FIELD ID="{name}" name="{name}"')
         insert = groups + data_block
 
-    # --- 1. ESA's header text with the DATA (and PHOTCAL) in place
+    # --- 1. ESA's header text with the DATA (and PHOTCAL) in place.
+    # The footer indents 2 spaces per level (TABLE children at 6 spaces); the
+    # inserted lines get the same indentation. Only leading spaces change:
+    # every element line itself stays as DataLink / astropy wrote it.
     with open(out, "w", encoding="utf-8") as f:
-        f.write(header.replace(NO_DATA_COMMENT, insert))
+        f.write(header.replace(NO_DATA_COMMENT, _indent(insert, TABLE_CHILD_INDENT).lstrip(" ")))
+
+
+TABLE_CHILD_INDENT = 6          # column of <FIELD> in ESA's footer
+_DEPTH = {"GROUP": 0, "/GROUP": 0, "DATA": 0, "/DATA": 0,
+          "TABLEDATA": 1, "/TABLEDATA": 1, "BINARY2": 1, "/BINARY2": 1,
+          "TR": 2, "/TR": 2, "STREAM": 2, "/STREAM": 2}
+
+
+def _indent(block, base):
+    """Re-indent inserted lines, 2 spaces per level, starting at `base` spaces.
+    GROUP children (DESCRIPTION, FIELDref, PARAM) are one level in; TD cells
+    and base64 lines of a STREAM are three levels in (inside DATA/TABLEDATA/TR)."""
+    lines = []
+    for line in block.strip("\n").splitlines():
+        text = line.strip()
+        if text and not text.startswith("<"):          # base64 inside <STREAM>:
+            closing = text.endswith("</STREAM>")       # astropy writes it as one
+            data = text[:-len("</STREAM>")].strip() if closing else text   # huge line;
+            lines += [data[i:i + 76] for i in range(0, len(data), 76)]     # wrap at 76
+            lines += ["</STREAM>"] if closing else []                      # (RFC 2045)
+        else:
+            lines.append(text)
+    out, in_group = [], False
+    for text in lines:
+        tag = text[1:].split(">")[0].split()[0] if text.startswith("<") else ""
+        if tag in _DEPTH:
+            depth = _DEPTH[tag]
+            in_group = tag == "GROUP"
+        elif in_group:
+            depth = 1                      # inside a GROUP
+        else:
+            depth = 3                      # TD, or base64 text inside STREAM
+        out.append(" " * (base + 2 * depth) + text)
+    return "\n".join(out)
