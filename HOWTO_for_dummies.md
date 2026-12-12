@@ -3,15 +3,15 @@
 No experience with parquet, HEALPix or big downloads needed. Read from top to
 bottom; every step has a command you can copy.
 
-> [!WARNING]
+> [!NOTE]
 > **A light curve can be split between the two row groups of a parquet file.**
-> Rows are sorted by source_id and time, and a row group ends after a fixed
-> number of rows, so the star at that point has its first transits at the end
-> of row group 0 and the rest at the start of row group 1 (example: source
-> 1935008974466198016, 60 + 137 transits). **This is not rare: 9 of the 10
-> two-group files we checked split a star.** Always select a star by `source_id`
-> over the **whole file**; never treat one row group as complete. All scripts
-> here do it right. Files do not split stars (checked on the 44 files of region 3112).
+> If you select stars by `source_id` (DuckDB, astropy or pyarrow with
+> `filters`, all scripts here), you get the whole light curve and **need not
+> worry**. It matters only for code that processes row groups one by one
+> (e.g. `read_row_group(0)`): in 9 of the 10 two-group files we checked, the
+> star at the boundary has part of its transits in each group (example: source
+> 1935008974466198016, 60 + 137 transits). Files do not split stars (checked on
+> the 44 files of region 3112).
 
 ---
 
@@ -148,10 +148,9 @@ column is cut into pages of ~20,000 rows, and one page is the smallest piece
 a program can download. With `--targets 50` it estimates how much of the file
 you must download to get 50 stars from it (HOWTO.md, section 4).
 
-> [!WARNING]
-> The 2 row groups do not respect stars: in most files one star has its light
-> curve split between them (see section 7). Read a star from the whole file.
-> The script prints that star's source_id if there is one.
+> [!NOTE]
+> In most files one star has its light curve split between the 2 row groups;
+> the script prints its source_id. Our scripts and DuckDB read it complete.
 
 ---
 

@@ -57,7 +57,8 @@ for g in range(metadata.num_row_groups):
 for g in range(metadata.num_row_groups - 1):
     last, first = source_id_range(metadata, g)[1], source_id_range(metadata, g + 1)[0]
     if last == first:
-        print(f"\nWARNING: star {last} is split between row groups {g} and {g + 1}:")
-        print("         its light curve is complete only if you read the whole file.")
+        print(f"\nnote: star {last} is split between row groups {g} and {g + 1}.")
+        print("      Selecting it by source_id (DuckDB, our scripts) gives it complete;")
+        print("      reading one row group alone gives only part of it.")
     else:
         print(f"\nrow groups {g} and {g + 1}: no star split ({last} | {first})")

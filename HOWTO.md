@@ -101,15 +101,18 @@ From the footers (`02_parquet_footer.py`), checked on 11 files of
 regions 000 and 3112: a full file has **~3.75 M rows in 2 row groups**
 (~2.15 M + ~1.6 M rows, ~130 + ~100 MB); the smaller last file of a sector has 1.
 
-> [!WARNING]
+> [!NOTE]
 > **Row-group boundaries can split a star** (row group 0 max = row group 1 min):
 > e.g. source 1935008974466198016 in `EpochPhotometry_3112_002_001.parquet` has
 > its first 60 transits at the end of group 0 and 137 at the start of group 1,
 > 106.6 min apart. Not rare: 9 of the 10 two-group files checked (region 3112,
-> sector 002, files 001-009) split a star; file 000_001_001 does not.
-> `02_parquet_footer.py` names the split star. Select by source_id over the whole file; code that processes
-> one row group at a time gets incomplete light curves. Files do not split a
-> star (checked on the 44 files of region 3112).
+> sector 002, files 001-009) split a star; file 000_001_001 does not;
+> `02_parquet_footer.py` names the split star. Harmless for any query that
+> filters by source_id over the file (DuckDB, pyarrow/astropy `filters`: they
+> prune row groups by statistics and return all matching rows). It bites code
+> that treats a row group as a unit: `read_row_group(i)`, a byte range of one
+> group, or Dask/Spark/multiprocessing partitions grouped by star without a
+> final merge. Files do not split a star (checked on the 44 files of region 3112).
 
 
 * **Row-group pruning does not help for EBs**: ~71 EBs per file on average;
