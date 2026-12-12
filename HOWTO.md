@@ -152,8 +152,16 @@ restarts after `RESTART_DELAY` (30 s) when a run ends or is killed (exit 137 =
 SIGKILL, e.g. out-of-memory killer). Stops when done.tsv covers files.tsv,
 after 3 runs without progress, or on Ctrl+C. Tested: normal run, SIGKILL
 mid-run (complete result, no duplicates), Ctrl+C (clean stop, no restart).
-Memory of the script itself was flat (1.0–1.4 GB) over 1,500 local files with
-DuckDB 2.0.1 and 2.39 M ids.
+**Memory and DuckDB 1.5.x.** With DuckDB 1.5.6 an earlier version of the script
+grew by ~20 MB per file (to ~30 GB, then "Killed" by the kernel's out-of-memory
+killer; speed dropped as the machine began to swap). Cause, found with a minimal
+loop: DuckDB's *external file cache*, which in 1.5.6 keeps data of every file
+path read on a long-lived connection. A new connection per file, re-reading the
+same path, or `SET enable_external_file_cache = false` keep memory flat; DuckDB
+2.0.1 does not grow either way. The script now switches the cache off (each file
+is read once, so the cache saves no time). Tested: 1.5.6 flat at ~130 MB over
+200 files with the setting, 4 GB without it. `--memory-limit` alone only slowed
+the growth (+2.2 MB per file with 1 GB).
 
 Files in `OUT/`: `files.tsv` (file list, made once), `done.tsv`, `failed.tsv`,
 `log.txt`, `ids_fingerprint.txt`, `tmp/`, `eb/`.

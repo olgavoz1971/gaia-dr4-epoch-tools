@@ -359,6 +359,10 @@ def run(args):
 
     con = duckdb.connect()
     con.execute(f"SET threads TO {args.duckdb_threads}")
+    # Each file is read once, so DuckDB's external file cache only costs memory.
+    # DuckDB 1.5.x keeps ~21 MB per file read in it, also after the file is deleted:
+    # the process grows by GBs per hour and is eventually "Killed" (out of memory).
+    con.execute("SET enable_external_file_cache = false")
     if args.memory_limit:
         con.execute(f"SET memory_limit = '{args.memory_limit}'")
     n_ids, fp = load_ids(con, args.ids)
