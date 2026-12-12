@@ -146,6 +146,22 @@ duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{file
   (`eb_epoch_download.py` handles Ctrl+C properly.)
 * **Different stars have very different numbers of points.** That is Gaia's
   scanning law: some parts of the sky were observed much more often.
+* **One star can be split between the 2 row groups of a file.** Example: star
+  `1935008974466198016` in `EpochPhotometry_3112_002_001.parquet`:
+
+  | | rows of this star | where | g_obs_time (d) |
+  |---|---|---|---|
+  | row group 0 | 60 | its last 60 rows | 1690.65 – 2476.01 |
+  | row group 1 | 137 | its first 137 rows | 2476.08 – 3661.64 |
+
+  The writer ends a row group after a fixed number of rows (here 2,150,100),
+  not at the end of a star, and rows are sorted by source_id then time, so the
+  light curve is cut in time. **Selecting by source_id over the whole file is
+  always fine** (all our scripts, DuckDB, astropy `filters=`). Only code that
+  reads one row group at a time (`ParquetFile.read_row_group(0)`) would see half
+  a light curve. Files never split a star: each file starts with a new source_id.
+  See it yourself: `python 03_find_file_for_source_id_for_dummies.py 1935008974466198016`
+  answers "row group 0, 1".
 * **Column names from Gaia DR3 do not work.** DR4 uses `g_obs_time`, `g_flux`,
   `g_flux_error` (DR3: `g_transit_time`, `g_transit_flux`, ...).
 * **The ESA DataLink service** (`gea.esac.esa.int/data-server`) gives one star
