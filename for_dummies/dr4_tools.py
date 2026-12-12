@@ -148,3 +148,36 @@ def add_units(table, kv_metadata):
                 table[field.name].unit = field.unit
             table[field.name].description = field.description
     return table
+
+
+# ------------------------------------------------------------------ VOTable output
+def write_votable(table, kv_metadata, out, binary=False):
+    """
+    Write an astropy Table as a VOTable that carries ESA's own header.
+
+    The parquet footer holds a complete VOTable without data (RESOURCE, PARAMs
+    such as RELEASE and CITATION, and a FIELD per column with unit, UCD and
+    description). We fill exactly that VOTable with our rows, so nothing of the
+    official metadata is lost or re-typed by us.
+    binary=True writes the data as BINARY2 (smaller); default is readable XML.
+    """
+    import numpy as np
+    from astropy.io.votable import parse
+    content = (kv_metadata or {}).get(b"IVOA.VOTable-Parquet.content")
+    if content is None:                                    # no header: plain VOTable
+        table.write(out, format="votable", overwrite=True)
+        return
+    votable = parse(io.BytesIO(content))
+    element = votable.get_first_table()
+    element.create_arrays(nrows=len(table))
+    for name in element.array.dtype.names:
+        column = table[name]
+        if column.dtype == object:     # variable-length arrays (the *_flags columns):
+            # astropy's VOTable writer wants every cell as a masked array
+            for i, cell in enumerate(column):
+                element.array.data[name][i] = np.ma.masked_array(cell, mask=np.zeros(len(cell), bool))
+            continue
+        element.array[name] = column
+        if hasattr(column, "mask"):
+            element.array.mask[name] = column.mask
+    votable.to_xml(out, tabledata_format="binary2" if binary else None)

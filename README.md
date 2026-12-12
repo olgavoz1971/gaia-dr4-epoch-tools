@@ -18,12 +18,13 @@ for_dummies/                one small script per question, run them in order
   01_region_for_source_id_for_dummies.py   source_id -> HEALPix -> region folder
   02_parquet_footer_for_dummies.py         look inside a parquet file (columns, row groups) via its 16 KB footer
   03_find_file_for_source_id_for_dummies.py  the exact file + row group of a star
-  04_extract_light_curve_for_dummies.py    one star's light curve -> ECSV / VOTable / CSV (with units)
+  04_extract_light_curve_for_dummies.py    one star's light curve -> VOTable with ESA's full header
   dr4_tools.py                             the shared functions, each short and commented
 
 bulk/                       the big job
   get_eb_ids.sh             download the DR4 eclipsing-binary table (0.4 GB) -> eb_ids.parquet
-  eb_epoch_download.py      all files -> keep EB rows -> delete raw; resumable, survives network drops
+  eb_epoch_download.py      all files -> keep EB rows -> delete raw; resumable, survives network drops;
+                            outputs keep ESA's VOTable header (VOTable-Parquet)
 
 docs/                       background and the reasoning behind the bulk method
   gaia_dr4_epoch_photometry_healpix.md        from source_id to region, explained
@@ -37,12 +38,14 @@ docs/                       background and the reasoning behind the bulk method
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cd for_dummies
-python 04_extract_light_curve_for_dummies.py 1934933417400925056   # -> lc_1934933417400925056.ecsv
+python 04_extract_light_curve_for_dummies.py 1934933417400925056   # -> lc_1934933417400925056.vot
 ```
 
 ## Requirements
 
 Linux or macOS, Python ≥ 3.9, `curl`; `wget` and `md5sum` for `get_eb_ids.sh`.
+**VOTable first**: ESA's DR4 parquet files carry a full VOTable header
+(IVOA VOTable-Parquet), and every output of these tools keeps it.
 astropy is used for tables and output files; pyarrow reads parquet footers;
 DuckDB is used where it is much simpler (remote reads, filtering millions of rows).
 

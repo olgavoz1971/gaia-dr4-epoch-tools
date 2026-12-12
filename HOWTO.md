@@ -45,7 +45,12 @@ data/region=<R>/sector_<SSS>/EpochPhotometry_<R>_<SSS>_<FFF>.parquet
   phot_ccd_proc_flags (int[]), xp_ccd_info_flags (int[])`.
 * The footer carries a VOTable header (`IVOA.VOTable-Parquet.content`) with
   units and descriptions (`g_obs_time` in d, fluxes in electron/s, ...).
-  `dr4_tools.add_units()` copies them onto an astropy Table. Check the DR4
+  This is the IVOA **VOTable-Parquet** convention (version 1.0): a full VOTable
+  (RESOURCE, 9 PARAMs such as RELEASE and CITATION, 23 FIELDs with unit, UCD,
+  description) with no DATA element. astropy: `Table.read(f, format="parquet.votable")`
+  (no row filter there; for one star use `format="parquet", filters=...` and
+  re-attach the header). `dr4_tools.write_votable()` fills ESA's header with
+  the rows and writes a VOTable (TABLEDATA or BINARY2). Check the DR4
   documentation for the zero point of the time columns.
 
 ## 3. Granularity: row groups and pages
@@ -71,7 +76,9 @@ whole file, filter locally against the target ids, delete the raw file.
 Per file: `curl --continue-at -` to `OUT/tmp/<name>.part` → size check against
 the listing → DuckDB `COPY (SELECT f.* FROM read_parquet(part) f SEMI JOIN ids
 ...) TO OUT/eb/<region>/<sector>/<name>_eb.parquet (zstd)` → delete raw →
-append to `OUT/done.tsv` (fsync).
+append to `OUT/done.tsv` (fsync). The `COPY` passes the source file's
+`IVOA.VOTable-Parquet.*` key/value metadata unchanged (`KV_METADATA`), so every
+output is VOTable-Parquet like ESA's files (needs DuckDB >= 1.1).
 
 | Situation | Behaviour |
 |---|---|
@@ -89,7 +96,8 @@ Options: `--workers` (4), `--limit-rate` (per curl), `--min-free-gb`,
 `--regions a,b`, `--max-files N`, `--duckdb-threads`, `--memory-limit`,
 `--status [--count-sources]`.
 
-Tested offline against a local copy of 11 files, including a test server that
+Tested offline against a local copy of 11 files (header byte-identical in
+all outputs, data identical to the run without it), including a test server that
 drops 40 % of connections and a Ctrl+C mid-run: result identical to a clean run
 (72,357 rows, 482 sources, matching the earlier independent extraction).
 

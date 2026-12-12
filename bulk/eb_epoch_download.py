@@ -6,6 +6,10 @@ For every parquet file of the DR4 EpochPhotometry dataset (33,470 files, ~7.1 TB
     download whole file -> keep rows whose source_id is in the target list
     -> write the small result parquet -> delete the raw file.
 
+Every output file keeps ESA's VOTable header (IVOA VOTable-Parquet: PARAMs, units,
+UCDs, descriptions), so it reads as a VOTable with astropy:
+    Table.read("EpochPhotometry_3112_002_001_eb.parquet", format="parquet.votable")
+
 Peak disk use is about (workers x 230 MB) for raw files, plus the output (tens of GB).
 
 Robustness
@@ -29,7 +33,7 @@ Usage
   --ids accepts .csv (column source_id, or the first column), .txt (one id per line),
   .parquet, or .vot/.xml (VOTable; needs astropy).
 
-Requires: Python >= 3.9, duckdb, curl.
+Requires: Python >= 3.9, duckdb >= 1.1, curl.
 """
 import argparse
 import datetime as dt
@@ -307,10 +311,11 @@ def process(key, size, base_con, args, out):
         try:
             cur = base_con.cursor()
             n = cur.execute(
-                f"COPY (SELECT f.* FROM read_parquet('{part}') f "
+                f"COPY (SELECT f.* FROM read_parquet('{part}', hive_partitioning=false) f "
                 f"SEMI JOIN ids t ON f.source_id = t.source_id "
                 f"ORDER BY f.source_id, f.transit_id) "
-                f"TO '{result_tmp}' (FORMAT parquet, COMPRESSION zstd)").fetchone()[0]
+                f"TO '{result_tmp}' (FORMAT parquet, COMPRESSION zstd"
+                f"{votable_header(cur, part)})").fetchone()[0]
             cur.close()
             break
         except duckdb.Error as e:                             # damaged download: fetch again
@@ -327,6 +332,23 @@ def process(key, size, base_con, args, out):
         os.remove(result_tmp)
     os.remove(part)                                           # free the disk at once
     return n, t_dl, time.time() - t0
+
+
+def votable_header(cur, parquet_file):
+    """
+    ESA's DR4 parquet files are VOTable-Parquet (IVOA): the footer holds a full
+    VOTable header (PARAMs, units, UCDs, descriptions) under the keys
+    'IVOA.VOTable-Parquet.*'. Return a KV_METADATA clause that copies those keys
+    unchanged into the output file, so the output is VOTable-Parquet too
+    (astropy: Table.read(f, format='parquet.votable')).
+    """
+    rows = cur.execute(
+        f"SELECT decode(key), decode(value) FROM parquet_kv_metadata('{parquet_file}') "
+        f"WHERE decode(key) LIKE 'IVOA.VOTable-Parquet.%'").fetchall()
+    if not rows:
+        return ""
+    pairs = ", ".join("'%s': '%s'" % (k, v.replace("'", "''")) for k, v in rows)
+    return f", KV_METADATA {{{pairs}}}"
 
 
 # ---------------------------------------------------------------- main loop

@@ -77,9 +77,12 @@ hundred KB.
 ```bash
 python 04_extract_light_curve_for_dummies.py 1934933417400925056
 ```
-Result: `lc_1934933417400925056.ecsv` with all 23 columns, units and column
-descriptions. Only ~5 MB is downloaded (DuckDB reads just the pieces of the
-file around the star). Use `--out lc.vot` for a VOTable, `--out lc.csv` for CSV.
+Result: **`lc_1934933417400925056.vot`, a VOTable** with all 23 columns and
+ESA's own header: the RELEASE and CITATION params, and unit, UCD and description
+for every column. Only ~5 MB is downloaded (DuckDB reads just the pieces of the
+file around the star). `--binary` writes the data as BINARY2 (2.5x smaller).
+Other formats only if you must: `--out lc.ecsv` or `--out lc.csv` (units kept,
+UCDs and params lost).
 
 Already have the parquet file? Then no network at all:
 ```bash
@@ -89,8 +92,9 @@ python 04_extract_light_curve_for_dummies.py 1934933417400925056 --file EpochPho
 Open it in Python:
 ```python
 from astropy.table import Table
-lc = Table.read("lc_1934933417400925056.ecsv")
+lc = Table.read("lc_1934933417400925056.vot")
 print(lc["g_obs_time", "g_mag"])
+print(lc["g_mag"].unit, lc["g_mag"].meta["ucd"], lc["g_mag"].description)
 # quick plot (pip install matplotlib):
 import matplotlib.pyplot as plt
 plt.plot(lc["g_obs_time"], lc["g_mag"], "."); plt.gca().invert_yaxis(); plt.show()
@@ -127,7 +131,16 @@ Stop: Ctrl+C **once**, wait a few seconds. **Continue: run the same command agai
 - finished files are skipped, half-downloaded files are continued.
 Internet gone for an hour? The script waits and continues by itself.
 
-The result: `~/gdr4_eb/eb/region=*/sector_*/*_eb.parquet`. Read all of it as one table:
+The result: `~/gdr4_eb/eb/region=*/sector_*/*_eb.parquet`. Like ESA's files,
+each one is **VOTable-Parquet**: the data in parquet, plus ESA's complete
+VOTable header (params, units, UCDs, descriptions) in the footer. astropy reads
+it as a VOTable:
+```python
+from astropy.table import Table
+t = Table.read("EpochPhotometry_3112_002_001_eb.parquet", format="parquet.votable")
+print(t["g_flux"].unit, t["g_flux"].meta["ucd"])
+```
+Count everything at once (DuckDB is fastest for millions of rows):
 ```python
 import os, duckdb
 files = os.path.expanduser("~/gdr4_eb/eb/**/*.parquet")      # DuckDB does not understand ~ itself
@@ -162,6 +175,10 @@ duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{file
   a light curve. Files never split a star: each file starts with a new source_id.
   See it yourself: `python 03_find_file_for_source_id_for_dummies.py 1935008974466198016`
   answers "row group 0, 1".
+* **ESA's parquet files are VOTables in disguise.** The footer of every DR4
+  parquet file holds a full VOTable header without data (IVOA "VOTable-Parquet").
+  Read a parquet file with `Table.read(f, format="parquet.votable")` and you
+  get units, UCDs and descriptions; plain `format="parquet"` loses them.
 * **Column names from Gaia DR3 do not work.** DR4 uses `g_obs_time`, `g_flux`,
   `g_flux_error` (DR3: `g_transit_time`, `g_transit_flux`, ...).
 * **The ESA DataLink service** (`gea.esac.esa.int/data-server`) gives one star

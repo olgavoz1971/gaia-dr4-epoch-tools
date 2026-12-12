@@ -8,21 +8,24 @@ From the ESA server (finds the file itself; downloads only a few MB):
 From a parquet file you already have (pure astropy, no network):
     python 04_extract_light_curve_for_dummies.py 1934920562560809728 --file EpochPhotometry_3112_002_001.parquet
 
-Output: lc_<source_id>.ecsv (astropy table, readable with Table.read).
-    Use --out name.vot (VOTable) or name.csv to choose another format.
+Output: lc_<source_id>.vot -- a VOTable with ESA's own header: RELEASE and
+    CITATION params, and unit, UCD and description for every column.
+    Read it with astropy:  Table.read("lc_<source_id>.vot")
+    Other formats if you must: --out name.ecsv or name.csv (units kept, UCDs/params not).
 """
 import argparse
 
 from astropy.table import Table
 
-from dr4_tools import add_units, read_footer
+from dr4_tools import add_units, read_footer, write_votable
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("source_id", type=int)
 ap.add_argument("--file", help="local parquet file to read instead of the server")
-ap.add_argument("--out", help="output file (default lc_<source_id>.ecsv)")
+ap.add_argument("--out", help="output file (default lc_<source_id>.vot)")
+ap.add_argument("--binary", action="store_true", help="VOTable data as BINARY2 (smaller, not human-readable)")
 args = ap.parse_args()
-out = args.out or f"lc_{args.source_id}.ecsv"
+out = args.out or f"lc_{args.source_id}.vot"
 
 if args.file:
     # ---- local file: astropy reads the parquet file and keeps only our star.
@@ -55,9 +58,11 @@ if len(table) == 0:
     raise SystemExit(f"{args.source_id}: not in this file")
 
 table.sort("transit_id")
-add_units(table, footer.metadata)       # units + descriptions stored in the file
-fmt = "votable" if out.endswith((".vot", ".xml")) else None
-table.write(out, format=fmt, overwrite=True)
+if out.endswith((".vot", ".xml")):
+    write_votable(table, footer.metadata, out, binary=args.binary)   # ESA's full VOTable header
+else:
+    add_units(table, footer.metadata)     # units + descriptions for ECSV/CSV
+    table.write(out, overwrite=True)
 
 print(f"\n{len(table)} transits of source {args.source_id} -> {out}")
 print(table["transit_id", "g_obs_time", "g_mag", "bp_mag", "rp_mag"][:5])
