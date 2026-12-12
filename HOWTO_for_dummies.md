@@ -113,6 +113,21 @@ plt.plot(lc["g_obs_time"], lc["g_mag"], "."); plt.gca().invert_yaxis(); plt.show
 
 ---
 
+## 5b. One VOTable per filter (G, BP, RP)
+
+```bash
+python 05_split_by_filter_for_dummies.py lc_1934933417400925056.vot
+# -> lc_1934933417400925056_G.vot, ..._Gbp.vot, ..._Grp.vot
+```
+Which column belongs to which filter is not our guess: ESA's PHOTCAL groups
+list each filter's columns. Every file keeps its own PHOTCAL group and columns,
+plus the columns that ESA puts in no group (source_id, transit_id, flags). The
+header stays as it is, and all transits are kept, also those without a value in
+that filter (the script tells you how many). Needs a VOTable from step 5 made
+without `--no-photcal`.
+
+---
+
 ## 6. Light curves of ALL eclipsing binaries (the big job)
 
 2.39 million EBs are spread over every one of the 33,470 files, so every file

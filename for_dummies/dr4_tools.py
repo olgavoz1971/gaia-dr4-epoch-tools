@@ -182,8 +182,6 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True):
        element" (that comment is replaced, since the table now has data).
     """
     import re
-    import numpy as np
-    from astropy.io.votable import parse
 
     content = (kv_metadata or {}).get(b"IVOA.VOTable-Parquet.content")
     if content is None:
@@ -193,22 +191,7 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True):
         raise ValueError("unexpected footer layout: cannot place the DATA element")
 
     # --- 3. encode the rows with astropy (only the <DATA> part is kept)
-    votable = parse(io.BytesIO(content))
-    element = votable.get_first_table()
-    element.create_arrays(nrows=len(table))
-    for name in element.array.dtype.names:
-        column = table[name]
-        if column.dtype == object:     # variable-length arrays (the *_flags columns):
-            for i, cell in enumerate(column):           # astropy wants masked cells
-                element.array.data[name][i] = np.ma.masked_array(cell, mask=np.zeros(len(cell), bool))
-            continue
-        element.array[name] = column
-        if hasattr(column, "mask"):
-            element.array.mask[name] = column.mask
-    buffer = io.BytesIO()
-    votable.to_xml(buffer, tabledata_format="binary2" if binary else None)
-    encoded = buffer.getvalue().decode("utf-8")
-    data_block = encoded[encoded.index("<DATA>"):encoded.index("</DATA>") + len("</DATA>")]
+    data_block = encode_data(content, table, binary)
 
     # --- 2. borrowed PHOTCAL groups + the FIELD IDs their FIELDrefs need
     insert = data_block
@@ -228,6 +211,53 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True):
     # every element line itself stays as DataLink / astropy wrote it.
     with open(out, "w", encoding="utf-8") as f:
         f.write(header.replace(NO_DATA_COMMENT, _indent(insert, TABLE_CHILD_INDENT).lstrip(" ")))
+
+
+# VOTable datatype -> numpy type (VOTable 1.4, section 2.1)
+VOTABLE_TO_NUMPY = {"boolean": "bool", "unsignedByte": "uint8", "short": "int16",
+                    "int": "int32", "long": "int64", "float": "float32",
+                    "double": "float64", "char": "U", "unicodeChar": "U"}
+
+
+def encode_data(header_xml, table, binary=False):
+    """
+    Encode the rows of `table` as a VOTable <DATA>...</DATA> block, using
+    astropy, for the FIELDs declared in `header_xml` (a VOTable without data).
+    Only the <DATA> block of astropy's output is returned and used, so astropy
+    never touches the header.
+    """
+    import warnings
+    import numpy as np
+    from astropy.io.votable import parse
+
+    if isinstance(header_xml, str):
+        header_xml = header_xml.encode("utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")      # e.g. 'Angstrom' in ESA's PHOTCAL
+        votable = parse(io.BytesIO(header_xml))
+    element = votable.get_first_table()
+    element.create_arrays(nrows=len(table))
+    declared = {f.name: f.datatype for f in element.fields}
+    for name in element.array.dtype.names:
+        column = table[name]
+        if column.dtype == object:     # variable-length arrays (the *_flags columns):
+            # astropy wants masked cells, of exactly the type the FIELD declares:
+            # BINARY2 writes the bytes as they are, so int64 cells under an
+            # 'int' (32-bit) FIELD would corrupt the stream.
+            numpy_type = VOTABLE_TO_NUMPY[declared[name]]
+            for i, cell in enumerate(column):
+                element.array.data[name][i] = np.ma.masked_array(
+                    np.asarray(cell, dtype=numpy_type), mask=np.ma.getmaskarray(cell))
+            continue
+        element.array[name] = column
+        if hasattr(column, "mask"):
+            element.array.mask[name] = column.mask
+    buffer = io.BytesIO()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        votable.to_xml(buffer, tabledata_format="binary2" if binary else None)
+    encoded = buffer.getvalue().decode("utf-8")
+    return encoded[encoded.index("<DATA>"):encoded.index("</DATA>") + len("</DATA>")]
 
 
 TABLE_CHILD_INDENT = 6          # column of <FIELD> in ESA's footer
