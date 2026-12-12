@@ -41,13 +41,32 @@ knows for DR4 (`astroquery.gaia.conf.VALID_DATALINK_RETRIEVAL_TYPES`):
 | `EPOCH_FLAGS_VARI`, `EPOCH_FLAGS_NSS` | |
 | `EPOCH_IMAGE` | |
 
-What each product contains: see the Gaia DR4 documentation. Not every source has every product.
+What each product contains: see the Gaia DR4 documentation. Not every source
+has every product: the links service below tells you which ones it has.
 
 **Which products exist for my star?** Ask the DataLink "links" service; it
-answers with a VOTable listing them (not yet tried for DR4: the server was down):
+answers with a VOTable (IVOA DataLink `links-1.0`) listing them, each with a
+ready-to-use `access_url`:
 ```bash
-curl "https://gea.esac.esa.int/data-server/datalink/links?ID=Gaia+DR4+1936512041221649536" -o links.xml
+curl "https://gea.esac.esa.int/data-server/datalink/links?ID=Gaia+DR4+4295806720&RELEASE=Gaia+DR4" -o links_4295806720.xml
 ```
+For source 4295806720 it listed 10 products (2026-12-07), with ESA's descriptions:
+
+| RETRIEVAL_TYPE | ESA's description |
+|---|---|
+| `EPOCH_PHOTOMETRY` | Epoch photometry |
+| `EPOCH_PHOTOMETRY_CCD` | Epoch photometry CCDs |
+| `EPOCH_ASTROMETRY` | Epoch astrometry |
+| `EPOCH_SPECTRUM_XP` | XP epoch spectra |
+| `EPOCH_SPECTRUM_XP_CROWDING` | XP epoch crowding |
+| `EPOCH_SPECTRUM_RVS` | RVS epoch spectra |
+| `EPOCH_PARAMETERS_RVS_SINGLE` | RVS epoch data single |
+| `EPOCH_IMAGE` | Epoch images |
+| `MEAN_SPECTRUM_XP` | XP mean spectra |
+| `MCMC_GSP_PHOT` | MCMC GSP-Phot |
+
+All are VOTables (`application/x-votable+xml`), linked by `SOURCE_ID`. Other
+sources can have other products (see the full list above).
 
 **The epoch photometry of one star** (this worked on 2026-12-08: a VOTable with
 the light curve, ESA's units, UCDs and the PHOTCAL groups):
