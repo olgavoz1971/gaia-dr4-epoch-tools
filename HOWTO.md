@@ -267,22 +267,27 @@ drops 40 % of connections and a Ctrl+C mid-run: result identical to a clean run
 
 | | |
 |---|---|
-| fast host, 4 workers | 82–85 MB/s total, ~23 h for 7.07 TB |
+| fast host, 4 workers | 73–85 MB/s total, ~23 h of downloading for 7.07 TB |
 | slow host | 1.74 MB/s, would be ~47 days |
 | output, region 3112 sector 002 | 5.1 MB for 10 files, 482 EBs |
-| expected output total | ~20–40 GB |
+| **full run** (2026-12-11 → 2026-12-13, incl. restarts after out-of-memory kills, see above) | 33,470 / 33,470 files, 0 failed |
+| **output total** | **14 GB**, 203,728,719 rows, **2,392,500 sources = all EB ids** |
 
 ## 6. EB light-curve lengths
 
 Transits per EB (rows of epoch photometry per source in the bulk output),
-measured on the fast host on 2026-12-12 with **about half of the files done**:
+complete run, 2026-12-13:
 
 | | |
 |---|---|
-| EBs with epoch photometry | 1,270,874 (53 % of the 2,392,500 ids) |
-| transits per EB: median | 73 |
-| mean | 79.3 |
-| min / max | 21 / 299 |
+| EBs with epoch photometry | **2,392,500 = all ids** of `vari_eclipsing_binary` |
+| transits (rows) in total | 203,728,719 |
+| transits per EB: median | 81 |
+| mean | 85.2 |
+| min / max | 21 / 303 |
+
+(At half of the files, 1,270,874 EBs: median 73, mean 79.3, max 299 — the
+numbers depend on which part of the sky is included.)
 
 * Region-dependent (Gaia scanning law): the 45 EBs in
   `EpochPhotometry_3112_002_001.parquet` (AA And field) have ~198 transits on
@@ -290,9 +295,9 @@ measured on the fast host on 2026-12-12 with **about half of the files done**:
 * Minimum 21: no EB with fewer transits; plausibly a minimum number of epochs
   for the classification (not checked against the DR4 documentation).
 * All sources (one file, 3112_002_001): mean 69, median 2 transits per source.
-* To be updated when the run is complete. Query:
+* Query used:
   ```python
-  duckdb.sql("""SELECT count(*) n_eb, median(n), avg(n), min(n), max(n) FROM
+  duckdb.sql("""SELECT count(*) n_eb, sum(n), median(n), avg(n), min(n), max(n) FROM
       (SELECT source_id, count(*) n FROM read_parquet('OUT/eb/**/*.parquet') GROUP BY source_id)""")
   ```
 
