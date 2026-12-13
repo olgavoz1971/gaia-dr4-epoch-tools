@@ -40,6 +40,7 @@ bulk/                       the big job
                             outputs keep ESA's VOTable header (VOTable-Parquet)
   add_votable_header.py     puts that header into outputs of older versions (before 4022644)
   run_until_done.sh         runs eb_epoch_download.py in batches, restarts it if it is killed
+  eb_parquet_to_votables.py the output -> one VOTable per star (all filters, PHOTCAL, like DataLink)
 
 docs/                       background and the reasoning behind the bulk method
   gaia_dr4_epoch_photometry_healpix.md        from source_id to region, explained

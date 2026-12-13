@@ -312,6 +312,34 @@ rel.filter("source_id = 1934933417400925056").show()
 ```
 To produce one file: `COPY (SELECT * FROM read_parquet(...) ORDER BY source_id, transit_id) TO 'all_eb.parquet' (COMPRESSION zstd)`.
 
+### One VOTable per star: `bulk/eb_parquet_to_votables.py`
+
+`--in OUT --out VODIR` writes `VODIR/region=R/sector_S/lc_<source_id>.vot`
+for every star, BINARY2 by default (`--tabledata` for XML rows), with
+`dr4_tools.write_votable()`, i.e. exactly what `04_extract_light_curve.py`
+makes, plus two documented options of that function:
+
+* `as_params`: `source_id` (and `solution_id` when constant within the star,
+  which it was in all tested files) turn from FIELDs into PARAMs, as in
+  DataLink responses. The FIELD element is rewritten in place: ESA's name,
+  datatype, UCD and DESCRIPTION, plus `value="..."`. `--keep-columns` disables it.
+* `title`: `<DESCRIPTION>Gaia DR4 <source_id> epoch photometry</DESCRIPTION>`
+  as the first child of `<VOTABLE>`; ESA's `TABLE name="epoch_photometry"` and
+  its DESCRIPTION are unchanged.
+
+So each file differs from ESA's parquet header only by: these two, the 16 FIELD
+IDs and the 3 PHOTCAL groups borrowed from DataLink, and the DATA. Resumable
+(`VODIR/_done.txt` per parquet file, `.vot.tmp` + rename per star), parallel
+(`--workers`, default all CPUs), `--status`.
+
+Tested (2026-12-13, Python 3.10/astropy 6.1.7 and 3.11/astropy 8.0.3,
+byte-identical outputs): 2,991 stars from 11 files — title, PARAM values, 21
+FIELDs, 3 PHOTCAL groups, data equal to the parquet rows (NaN-aware, list
+columns too), and the header text equal to ESA's footer after undoing exactly
+the documented changes; Ctrl+C mid-run + rerun = clean run. Cost: ~33 ms per
+star per core; ~66 KB per star at ~200 transits (~11 KB header + PHOTCAL,
+~0.28 KB per transit): ~85 GB for the 2,392,500 EBs.
+
 ## 8. Things that did not work (so you need not try)
 
 * **DataLink** (`gea.esac.esa.int/data-server/data`, astroquery

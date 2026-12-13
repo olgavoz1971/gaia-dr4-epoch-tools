@@ -289,6 +289,20 @@ files = os.path.expanduser("~/gdr4_eb/eb/**/*.parquet")      # DuckDB does not u
 duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{files}')").show()
 ```
 
+**One VOTable per star, like DataLink gives it.** Turn the parquet output into
+one light-curve VOTable per star (all filters in one table, ESA's header, the
+PHOTCAL groups borrowed from DataLink, source_id and solution_id as PARAMs,
+title "Gaia DR4 <source_id> epoch photometry"). The parquet files are only
+read, not changed:
+```bash
+python eb_parquet_to_votables.py --in ~/gdr4_eb --out ~/gdr4_eb_votables --max-files 20   # test
+python eb_parquet_to_votables.py --in ~/gdr4_eb --out ~/gdr4_eb_votables                  # all
+```
+-> `~/gdr4_eb_votables/region=R/sector_S/lc_<source_id>.vot`. For all EBs:
+2.4 million files, ~85 GB, ~3 hours on 8 CPUs; it can be stopped (Ctrl+C) and
+rerun, finished files are skipped. Check that the disk has room for that many
+files: `df -h ~` and `df -i ~` (free "inodes" = how many files still fit).
+
 ---
 
 ## 7. Little things that confuse everybody

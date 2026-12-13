@@ -156,7 +156,7 @@ PHOTCAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 NO_DATA_COMMENT = "<!-- Metadata-only TABLE - no DATA element -->"
 
 
-def write_votable(table, kv_metadata, out, binary=False, photcal=True):
+def write_votable(table, kv_metadata, out, binary=False, photcal=True, as_params=(), title=None):
     """
     Write the rows of one star as a VOTable whose header is ESA's, unchanged.
 
@@ -180,6 +180,14 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True):
     3. DATA: the rows, encoded by astropy (TABLEDATA, or BINARY2 if
        binary=True), put where the footer says "Metadata-only TABLE - no DATA
        element" (that comment is replaced, since the table now has data).
+    Optional, both off by default (used for one-VOTable-per-star output):
+    4. as_params=("source_id", ...): a column whose value is the same in every
+       row becomes a PARAM, as in ESA's DataLink responses. The FIELD element
+       is turned into a PARAM element in place: ESA's name, datatype, UCD and
+       DESCRIPTION are kept as they are, only value="..." is added. If the
+       values differ, ValueError.
+    5. title="...": a <DESCRIPTION> for the whole document, put first in
+       <VOTABLE>. ESA's TABLE name and DESCRIPTION are not touched.
     """
     import re
 
@@ -190,8 +198,31 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True):
     if header.count(NO_DATA_COMMENT) != 1:
         raise ValueError("unexpected footer layout: cannot place the DATA element")
 
+    # --- 4. constant columns -> PARAMs (FIELD element rewritten in place)
+    for name in as_params:
+        values = set(table[name].tolist())
+        if len(values) != 1:
+            raise ValueError(f"{name} is not constant ({len(values)} values): cannot be a PARAM")
+        value = values.pop()
+        m = re.search(rf'<FIELD name="{name}"(.*?)>(.*?)</FIELD>', header, re.S)
+        if m is None:
+            raise ValueError(f"footer has no FIELD {name}")
+        attrs = m.group(1)                                  # ESA's attributes, one per line
+        pad = re.findall(r"\n( *)\S", attrs)
+        sep = "\n" + pad[-1] if pad else " "
+        header = header.replace(m.group(0),
+                                f'<PARAM name="{name}"{attrs}{sep}value="{value}">{m.group(2)}</PARAM>')
+    if as_params:
+        table = table[[c for c in table.colnames if c not in as_params]]
+
+    # --- 5. a title for the whole document
+    if title:
+        from xml.sax.saxutils import escape
+        end = header.index(">", header.index("<VOTABLE")) + 1
+        header = header[:end] + f"\n  <DESCRIPTION>{escape(title)}</DESCRIPTION>" + header[end:]
+
     # --- 3. encode the rows with astropy (only the <DATA> part is kept)
-    data_block = encode_data(content, table, binary)
+    data_block = encode_data(header, table, binary)
 
     # --- 2. borrowed PHOTCAL groups + the FIELD IDs their FIELDrefs need
     insert = data_block
