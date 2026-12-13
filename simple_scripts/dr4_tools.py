@@ -156,7 +156,8 @@ PHOTCAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 NO_DATA_COMMENT = "<!-- Metadata-only TABLE - no DATA element -->"
 
 
-def write_votable(table, kv_metadata, out, binary=False, photcal=True, as_params=(), title=None):
+def write_votable(table, kv_metadata, out, binary=False, photcal=True, as_params=(), title=None,
+                  table_name=None):
     """
     Write the rows of one star as a VOTable whose header is ESA's, unchanged.
 
@@ -188,6 +189,8 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True, as_params
        values differ, ValueError.
     5. title="...": a <DESCRIPTION> for the whole document, put first in
        <VOTABLE>. ESA's TABLE name and DESCRIPTION are not touched.
+    6. table_name="...": replaces the value of ESA's TABLE name attribute
+       ("epoch_photometry"); the TABLE's DESCRIPTION stays ESA's.
     """
     import re
 
@@ -220,6 +223,14 @@ def write_votable(table, kv_metadata, out, binary=False, photcal=True, as_params
         from xml.sax.saxutils import escape
         end = header.index(">", header.index("<VOTABLE")) + 1
         header = header[:end] + f"\n  <DESCRIPTION>{escape(title)}</DESCRIPTION>" + header[end:]
+
+    # --- 6. a name for the TABLE
+    if table_name:
+        from xml.sax.saxutils import quoteattr
+        m = re.findall(r'<TABLE name="[^"]*"', header)
+        if len(m) != 1:
+            raise ValueError("footer has no unique named TABLE")
+        header = header.replace(m[0], f"<TABLE name={quoteattr(table_name)}")
 
     # --- 3. encode the rows with astropy (only the <DATA> part is kept)
     data_block = encode_data(header, table, binary)

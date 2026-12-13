@@ -292,7 +292,8 @@ duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{file
 **One VOTable per star, like DataLink gives it.** Turn the parquet output into
 one light-curve VOTable per star (all filters in one table, ESA's header, the
 PHOTCAL groups borrowed from DataLink, source_id and solution_id as PARAMs,
-title "Gaia DR4 <source_id> epoch photometry"). The parquet files are only
+title "Gaia DR4 <source_id> epoch photometry", table name "Epoch photometry
+for Gaia DR4 <source_id>"). The parquet files are only
 read, not changed:
 ```bash
 python eb_parquet_to_votables.py --in ~/gdr4_eb --out ~/gdr4_eb_votables --max-files 20   # test

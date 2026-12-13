@@ -324,10 +324,12 @@ makes, plus two documented options of that function:
   DataLink responses. The FIELD element is rewritten in place: ESA's name,
   datatype, UCD and DESCRIPTION, plus `value="..."`. `--keep-columns` disables it.
 * `title`: `<DESCRIPTION>Gaia DR4 <source_id> epoch photometry</DESCRIPTION>`
-  as the first child of `<VOTABLE>`; ESA's `TABLE name="epoch_photometry"` and
-  its DESCRIPTION are unchanged.
+  as the first child of `<VOTABLE>`.
+* `table_name`: `<TABLE name="Epoch photometry for Gaia DR4 <source_id>">`
+  instead of ESA's `name="epoch_photometry"` (tools such as TOPCAT show it as
+  the table's name); the TABLE's DESCRIPTION stays ESA's.
 
-So each file differs from ESA's parquet header only by: these two, the 16 FIELD
+So each file differs from ESA's parquet header only by: these three, the 16 FIELD
 IDs and the 3 PHOTCAL groups borrowed from DataLink, and the DATA. Resumable
 (`VODIR/_done.txt` per parquet file, `.vot.tmp` + rename per star), parallel
 (`--workers`, default all CPUs), `--status`.

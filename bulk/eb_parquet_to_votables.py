@@ -22,8 +22,9 @@ Each file is made exactly like simple_scripts/04_extract_light_curve.py does:
     FIELD element is turned into a PARAM in place: name, datatype, UCD and
     DESCRIPTION stay ESA's, only value="..." is added (--keep-columns: no);
   * a title for the document: <DESCRIPTION>Gaia DR4 <source_id> epoch
-    photometry</DESCRIPTION>, first in <VOTABLE> (ESA's TABLE name and
-    description stay as they are);
+    photometry</DESCRIPTION>, first in <VOTABLE>;
+  * the TABLE name: "Epoch photometry for Gaia DR4 <source_id>" instead of
+    ESA's "epoch_photometry" (the TABLE's DESCRIPTION stays ESA's);
   * the rows, encoded by astropy.
 Apart from those additions, the header is ESA's parquet header, not a copy of
 DataLink's layout (which differs in details, e.g. VOTable version, PARAM order).
@@ -68,7 +69,8 @@ def convert(job):
             if len(set(star["solution_id"].tolist())) == 1:
                 params += ("solution_id",)
         write_votable(star, kv, tmp, binary=binary, photcal=photcal, as_params=params,
-                      title=f"Gaia DR4 {source_id} epoch photometry")
+                      title=f"Gaia DR4 {source_id} epoch photometry",
+                      table_name=f"Epoch photometry for Gaia DR4 {source_id}")
         os.replace(tmp, out)
         stars += 1
         written += os.path.getsize(out)
