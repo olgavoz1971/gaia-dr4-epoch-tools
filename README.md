@@ -41,6 +41,7 @@ bulk/                       the big job
   add_votable_header.py     puts that header into outputs of older versions (before 4022644)
   run_until_done.sh         runs eb_epoch_download.py in batches, restarts it if it is killed
   eb_parquet_to_votables.py the output -> one VOTable per star (all filters, PHOTCAL, like DataLink)
+  flatten_votables.sh       region=R/sector_S/ -> region_R/ for those VOTables
 
 docs/                       background and the reasoning behind the bulk method
   gaia_dr4_epoch_photometry_healpix.md        from source_id to region, explained

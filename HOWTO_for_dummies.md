@@ -308,6 +308,13 @@ python eb_parquet_to_votables.py --in ~/gdr4_eb --out ~/gdr4_eb_votables        
 rerun, finished files are skipped. Check that the disk has room for that many
 files: `df -h ~` and `df -i ~` (free "inodes" = how many files still fit).
 
+When it has finished, you can make the folders simpler: the "sector" folders
+mean nothing on the sky, the region folders do (each region is a patch of sky).
+```bash
+bash flatten_votables.sh ~/gdr4_eb_votables --dry-run   # only shows what it would do
+bash flatten_votables.sh ~/gdr4_eb_votables             # region=3112/sector_002/lc_*.vot -> region_3112/lc_*.vot
+```
+
 ---
 
 ## 7. Little things that confuse everybody

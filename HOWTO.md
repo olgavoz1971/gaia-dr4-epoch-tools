@@ -334,6 +334,16 @@ IDs and the 3 PHOTCAL groups borrowed from DataLink, and the DATA. Resumable
 (`VODIR/_done.txt` per parquet file, `.vot.tmp` + rename per star), parallel
 (`--workers`, default all CPUs), `--status`.
 
+Afterwards, `bash bulk/flatten_votables.sh VODIR` (`--dry-run` first if you
+like) moves `region=R/sector_S/lc_<id>.vot` to `region_R/lc_<id>.vot`: the
+region is the HEALPix pixel and stays; sectors only chunk a region into files
+(≤ 34) and carry no spatial information. 1,788 region folders, median ~1,100
+and at most ~5,700 stars each (from the file counts per region × ~72 EBs per
+file). `mv -n`, never overwrites (a clash is reported and its folder kept);
+refuses to run while the conversion runs or `*.vot.tmp` files exist; rerunnable.
+Tested on 2,991 VOTables: all moved, checksums unchanged, rerun = no-op, a
+planted name clash left both files intact.
+
 Tested (2026-12-13, Python 3.10/astropy 6.1.7 and 3.11/astropy 8.0.3,
 byte-identical outputs): 2,991 stars from 11 files — title, PARAM values, 21
 FIELDs, 3 PHOTCAL groups, data equal to the parquet rows (NaN-aware, list
