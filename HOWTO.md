@@ -119,9 +119,25 @@ regions 000 and 3112: a full file has **~3.75 M rows in 2 row groups**
 
 * **Row-group pruning does not help for EBs**: ~71 EBs per file on average;
   counted 17–35 EBs in every one of the 19 row groups of region 3112 sector 002.
-* **For one star, remote reading is cheap**: DuckDB (`httpfs`) extracting one
-  star from a remote file received **~5 MB** of a 233 MB file (measured on the
-  network interface), i.e. it skips pages, not only row groups.
+* **For one star, remote reading is cheap — with DuckDB ≥ 2.0.** The cost
+  depends strongly on the DuckDB version (bytes summed from DuckDB's HTTP log,
+  `CALL enable_logging('HTTP')`, 2026-12-13; confirmed independently by a
+  second agent on file 0222_001_005):
+
+  | one star, `SELECT *` | DuckDB 2.0.1 | DuckDB 1.5.6 |
+  |---|---|---|
+  | 1934933417400925056 (3112_002_001, 14 % into row group 0) | **3.7 MB**, 2.5 s | 133.5 MB (= whole row group), 87 s |
+  | same, `SET disable_parquet_prefetching = true` | 2.1 MB, 4.4 s | 42.0 MB, 29 s |
+  | 381143133083759232 (0222_001_005, start of row group 0) | 3.9 MB, 2.9 s | 135 MB (other agent) |
+  | 381403953568778624 (0222_001_005, end of row group 0) | 6.8 MB, 4.9 s | 25.2 MB for `g_mag` alone, prefetch off (other agent) |
+  | one column (`g_mag`) | 0.4–0.6 MB | 7.5–8.7 MB (whole column chunk) |
+
+  DuckDB 2.0 prunes pages with the page index; 1.5.6 does not (it reads every
+  needed column chunk from its start, the whole chunk with default
+  prefetching). **DuckDB 2.0 needs Python ≥ 3.11** (on 3.10 pip installs
+  1.5.6): for remote one-star reads (`04_extract_light_curve.py` without
+  `--file`) use Python ≥ 3.11. The bulk download reads whole files and does not
+  care. Our earlier "~5 MB" (network interface) was DuckDB 2.0.1.
 
 ### Pages and the page index
 
@@ -149,7 +165,8 @@ script decodes the Thrift `OffsetIndex` itself). File 000_001_001 is the same
 
 So the minimum cost of **one star is one page per projected column**, ~1.2 MB
 for all 23 columns (or ~2.4 MB if it crosses a page or row-group boundary);
-DuckDB actually received ~5 MB (footer, page index, merged ranges).
+DuckDB 2.0.1 fetched 2.1–6.8 MB (footer, page index, merged ranges); DuckDB
+1.5.6 ignores the page index (see above).
 
 ## 4. Which retrieval method? Whole files vs pages vs DataLink
 
@@ -198,8 +215,9 @@ Notes:
   footer + page index per file (~80 KB × 33,470 ≈ 2.7 GB). TCP/IP packet
   headers (~3 %) apply to whole-file downloads too. The larger unknown is
   **over-fetching**: readers merge nearby ranges or read ahead. For one star
-  DuckDB received ~5 MB where the page minimum is ~1.2 MB (~4×), so measure the
-  traffic of the actual reader before trusting the page-level estimates above.
+  DuckDB 2.0.1 fetched 3.7–6.8 MB where the page minimum is ~1.2 MB (3–6×),
+  and DuckDB 1.5.6 a whole row group; so measure the traffic of the actual
+  reader before trusting the page-level estimates above.
   Each request also costs the server work and a log line, which does not show
   up as traffic.
 * Assumptions: targets spread at random in file order; page sizes measured in

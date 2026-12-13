@@ -60,9 +60,10 @@ else:
         raise SystemExit(f"{args.source_id}: no DR4 epoch photometry")
     path, url, groups = found
     # ... then let DuckDB read only the part of that file it needs.
-    # DuckDB reads the footer, skips row groups and also the smaller "pages"
-    # inside them that cannot contain the star: measured ~5 MB for one star
-    # instead of the whole 230 MB file.
+    # DuckDB reads the footer, skips row groups and, from DuckDB 2.0 on, also
+    # the smaller "pages" inside them that cannot contain the star: measured
+    # 3.7-6.8 MB for one star instead of the whole 230 MB file. DuckDB 1.5.x
+    # (all you get on Python 3.10) reads the whole row group: ~100-135 MB.
     import duckdb
     print(f"\nreading the rows of this star from row group(s) {groups} of {path} ...")
     con = duckdb.connect()

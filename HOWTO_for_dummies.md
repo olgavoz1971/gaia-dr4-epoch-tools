@@ -187,8 +187,11 @@ ships it**:
 
 Note: PHOTCAL describes the magnitude system (how to turn `g_mag` into Jy).
 It does **not** tell how `g_flux` [e-/s] was turned into `g_mag`; that
-calibration is not published in either file. Only ~5 MB is downloaded (DuckDB reads just the pieces of the
-file around the star). `--binary` writes the data as BINARY2 (2.5x smaller).
+calibration is not published in either file. Only ~4–7 MB is downloaded
+(DuckDB reads just the pieces of the file around the star) **if your DuckDB is
+2.0 or newer**, which needs Python 3.11 or newer (see the Addition at the
+end). With an older DuckDB (e.g. 1.5.6, what Python 3.10 gets) it still works,
+but downloads a whole row group: ~100–135 MB per star. `--binary` writes the data as BINARY2 (2.5x smaller).
 Other formats only if you must: `--out lc.ecsv` or `--out lc.csv` (units kept,
 UCDs and params lost).
 
