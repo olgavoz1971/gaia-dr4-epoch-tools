@@ -61,6 +61,9 @@ def main():
               f"make sure eb_epoch_download.py is not running right now.")
 
     con = duckdb.connect()
+    # Each file is read once: DuckDB's external file cache only costs memory, and in
+    # DuckDB 1.5.x it keeps every file read (incl. the .tmp copies) until the end.
+    con.execute("SET enable_external_file_cache = false")
     if args.header_from.startswith("http"):
         con.execute("INSTALL httpfs; LOAD httpfs;")
     header = read_header(con, args.header_from)
