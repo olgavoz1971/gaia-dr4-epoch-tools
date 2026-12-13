@@ -327,3 +327,36 @@ duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{file
 * **The ESA DataLink service** (`gea.esac.esa.int/data-server`) gives one star
   at a time, ~30 s each, and was often down during our tests. The CDN parquet
   files are the reliable way.
+
+---
+
+## Addition: a newer Python on an old computer (with `uv`)
+
+`Table.read(f, format="parquet.votable")` needs astropy 7.0 or newer, which
+needs Python 3.11 or newer. Ubuntu 22.04, for example, comes with Python 3.10
+only. You do not have to touch the system Python (and you should not:
+Ubuntu's own tools depend on it). `uv` downloads a ready-made Python into your
+home folder, no root needed:
+
+```bash
+source .venv/bin/activate              # any existing venv, just to get the tool
+pip install uv
+uv python install 3.12                 # downloads Python 3.12 into ~/.local/share/uv/python/
+uv venv --python 3.12 .venv312         # a NEW venv with it; the old .venv stays as it is
+deactivate
+
+source .venv312/bin/activate
+uv pip install -r requirements.txt     # in a uv venv: "uv pip", plain pip is not there
+python -c "import sys, astropy; print(sys.version.split()[0], astropy.__version__)"
+```
+
+Good to know:
+* The new Python does **not** appear in `/usr/bin` and is not called
+  `python3.12` on your PATH: you use it through the venv (`python` inside
+  `.venv312`). `uv python list --only-installed` shows where it is.
+* A venv cannot be "upgraded" to another Python: you make a new one.
+* The download (~30 MB) comes from GitHub, so the computer must reach github.com.
+
+Tested on 2026-12-13 on a virtual server with Ubuntu 22.04.5 (system Python
+3.10.12): Python 3.12.16 + astropy 8.0.3, and `format="parquet.votable"` read
+an output file of the bulk run with units, UCDs and descriptions.
