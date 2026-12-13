@@ -174,7 +174,11 @@ Result: **`lc_1934933417400925056.vot`, a VOTable annotated as the Gaia team
 ships it**:
 * the header ESA stored inside the parquet file, kept **exactly** as it is
   (time system, RELEASE and CITATION params, unit, UCD and description for
-  every column);
+  every column), except that the file names its star, as DataLink does:
+  `source_id` and `solution_id` are PARAMs instead of columns (ESA's own
+  description and UCD, plus the value), the title is "Gaia DR4 <source_id>
+  epoch photometry" and the table is called "Epoch photometry for Gaia DR4
+  <source_id>". `--keep-columns` leaves ESA's header without these changes;
 * the **PHOTCAL** groups (filter, zero-point flux, magnitude system, wavelength
   for G, BP, RP). These are **not in the parquet files**; they come from ESA's
   DataLink service, copied word for word (file
@@ -214,7 +218,7 @@ python 05_split_by_filter.py lc_1934933417400925056.vot
 ```
 Which column belongs to which filter is not our guess: ESA's PHOTCAL groups
 list each filter's columns. Every file keeps its own PHOTCAL group and columns,
-plus the columns that ESA puts in no group (source_id, transit_id, flags). The
+plus the columns that ESA puts in no group (transit_id, flags). The
 header stays as it is, and all transits are kept, also those without a value in
 that filter (the script tells you how many). Needs a VOTable from step 5 made
 without `--no-photcal`.

@@ -8,10 +8,12 @@
 Which column belongs to which filter is NOT decided here. ESA's PHOTCAL groups
 say it: each group (G, BP, RP) lists its columns with <FIELDref>. Each output file
   * keeps that filter's PHOTCAL group and the columns it references,
-  * keeps every column that is in no PHOTCAL group (source_id, transit_id, the
-    flags): ESA does not assign them to a filter, so neither do we,
+  * keeps every column that is in no PHOTCAL group (transit_id, the flags;
+    also source_id if 04 ran with --keep-columns): ESA does not assign them to
+    a filter, so neither do we,
   * drops the other two filters' groups and columns,
-  * keeps the rest of the header (TIMESYS, PARAMs, descriptions) as it is,
+  * keeps the rest of the header (TIMESYS, PARAMs such as source_id, the title,
+    the TABLE name, descriptions) as it is,
   * keeps ALL rows, also transits without a value in this filter (empty cells),
     so every file has the same transits; the script tells you how many are empty.
 The file name suffix is the end of ESA's filterIdentifier (GAIA/GAIA4.Gbp -> Gbp).
