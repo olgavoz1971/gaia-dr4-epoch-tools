@@ -42,7 +42,7 @@ schema = metadata.schema.to_arrow_schema()
 print(schema.remove_metadata())
 if b"IVOA.VOTable-Parquet.content" in (schema.metadata or {}):
     print("\n(The file also carries VOTable metadata - units and descriptions -")
-    print(" which astropy reads with Table.read(file, format='parquet.votable').)")
+    print(" which astropy >= 7.0 reads with Table.read(file, format='parquet.votable').)")
 
 print("\nrow groups:")
 print(f"{'group':>5} {'rows':>10} {'MB (compressed)':>16}   source_id min .. max")

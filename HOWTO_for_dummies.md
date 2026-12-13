@@ -108,7 +108,7 @@ Numbers and a table for choosing: HOWTO.md, section 4.
 
 ## 1. Install (once)
 
-You need Linux (or macOS), Python 3.9 or newer, and `curl`.
+You need Linux (or macOS), Python 3.10 or newer, and `curl`.
 
 ```bash
 cd gaia_dr4_epoch_tools
@@ -263,6 +263,19 @@ from astropy.table import Table
 t = Table.read("EpochPhotometry_3112_002_001_eb.parquet", format="parquet.votable")
 print(t["g_flux"].unit, t["g_flux"].meta["ucd"])
 ```
+`format="parquet.votable"` needs **astropy 7.0 or newer**, which needs
+**Python 3.11 or newer** (error with older astropy: *No reader defined for
+format 'parquet.votable'*). On Python 3.10, read it as plain parquet and copy
+the units and descriptions from the header with our helper (run it from
+`simple_scripts/`):
+```python
+import pyarrow.parquet as pq
+from astropy.table import Table
+from dr4_tools import add_units
+f = "EpochPhotometry_3112_002_001_eb.parquet"
+t = add_units(Table.read(f, format="parquet"), pq.read_schema(f).metadata)
+print(t["g_flux"].unit, t["g_flux"].description)
+```
 Started your run with an older version of the script (before December 12,
 2026)? Then your files lack that header. Add it afterwards, no download needed:
 ```bash
@@ -306,8 +319,9 @@ duckdb.sql(f"SELECT count(*), count(DISTINCT source_id) FROM read_parquet('{file
   answers "row group 0, 1".
 * **ESA's parquet files are VOTables in disguise.** The footer of every DR4
   parquet file holds a full VOTable header without data (IVOA "VOTable-Parquet").
-  Read a parquet file with `Table.read(f, format="parquet.votable")` and you
-  get units, UCDs and descriptions; plain `format="parquet"` loses them.
+  Read a parquet file with `Table.read(f, format="parquet.votable")` (astropy
+  ≥ 7.0) and you get units, UCDs and descriptions; plain `format="parquet"`
+  loses them.
 * **Column names from Gaia DR3 do not work.** DR4 uses `g_obs_time`, `g_flux`,
   `g_flux_error` (DR3: `g_transit_time`, `g_transit_flux`, ...).
 * **The ESA DataLink service** (`gea.esac.esa.int/data-server`) gives one star

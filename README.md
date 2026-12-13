@@ -58,7 +58,11 @@ python 04_extract_light_curve.py 1934933417400925056   # -> lc_19349334174009250
 
 ## Requirements
 
-Linux or macOS, Python ≥ 3.9, `curl`; `wget` and `md5sum` for `get_eb_ids.sh`.
+Linux or macOS, Python ≥ 3.10, `curl`; `wget` and `md5sum` for `get_eb_ids.sh`.
+All scripts tested with Python 3.10 (astropy 6.1.7, DuckDB 1.5.6) and 3.11
+(astropy 8.0.3, DuckDB 2.0.1), with identical results. Only astropy's one-line
+reader `Table.read(f, format="parquet.votable")` needs **astropy ≥ 7.0, i.e.
+Python ≥ 3.11**; our scripts do not use it.
 **VOTable first**: ESA's DR4 parquet files carry a full VOTable header
 (IVOA VOTable-Parquet), and every output of these tools keeps it.
 astropy is used for tables and output files; pyarrow reads parquet footers;

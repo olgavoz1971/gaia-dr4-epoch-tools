@@ -7,7 +7,7 @@ For every parquet file of the DR4 EpochPhotometry dataset (33,470 files, ~7.1 TB
     -> write the small result parquet -> delete the raw file.
 
 Every output file keeps ESA's VOTable header (IVOA VOTable-Parquet: PARAMs, units,
-UCDs, descriptions), so it reads as a VOTable with astropy:
+UCDs, descriptions), so it reads as a VOTable with astropy >= 7.0 (Python >= 3.11):
     Table.read("EpochPhotometry_3112_002_001_eb.parquet", format="parquet.votable")
 
 Peak disk use is about (workers x 230 MB) for raw files, plus the output (tens of GB).
@@ -33,7 +33,7 @@ Usage
   --ids accepts .csv (column source_id, or the first column), .txt (one id per line),
   .parquet, or .vot/.xml (VOTable; needs astropy).
 
-Requires: Python >= 3.9, duckdb >= 1.1, curl.
+Requires: Python >= 3.10, duckdb >= 1.1, curl.
 """
 import argparse
 import datetime as dt
@@ -340,7 +340,7 @@ def votable_header(cur, parquet_file):
     VOTable header (PARAMs, units, UCDs, descriptions) under the keys
     'IVOA.VOTable-Parquet.*'. Return a KV_METADATA clause that copies those keys
     unchanged into the output file, so the output is VOTable-Parquet too
-    (astropy: Table.read(f, format='parquet.votable')).
+    (astropy >= 7.0: Table.read(f, format='parquet.votable')).
     """
     rows = cur.execute(
         f"SELECT decode(key), decode(value) FROM parquet_kv_metadata('{parquet_file}') "

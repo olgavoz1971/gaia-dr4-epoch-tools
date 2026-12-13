@@ -66,8 +66,10 @@ data/region=<R>/sector_<SSS>/EpochPhotometry_<R>_<SSS>_<FFF>.parquet
   units and descriptions (`g_obs_time` in d, fluxes in electron/s, ...).
   This is the IVOA **VOTable-Parquet** convention (version 1.0): a full VOTable
   (RESOURCE, 9 PARAMs such as RELEASE and CITATION, 23 FIELDs with unit, UCD,
-  description) with no DATA element. astropy: `Table.read(f, format="parquet.votable")`
-  (no row filter there; for one star use `format="parquet", filters=...` and
+  description) with no DATA element. astropy ≥ 7.0 (Python ≥ 3.11):
+  `Table.read(f, format="parquet.votable")`; with older astropy use
+  `format="parquet"` + `dr4_tools.add_units()` (units, descriptions)
+  (no row filter in `parquet.votable`; for one star use `format="parquet", filters=...` and
   re-attach the header). `dr4_tools.write_votable()` fills ESA's header with
   the rows and writes a VOTable (TABLEDATA or BINARY2). The footer's time
   system is a `TIMESYS` (BARYCENTER, TCB, timeorigin 2455197.5) referenced by

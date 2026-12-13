@@ -5,7 +5,8 @@ Add ESA's VOTable header to output files that were written without it.
 eb_epoch_download.py versions before commit 4022644 wrote *_eb.parquet files
 without the 'IVOA.VOTable-Parquet.*' metadata of the original DR4 files
 (PARAMs, units, UCDs, descriptions). This script puts it back, so every file
-becomes VOTable-Parquet again:  Table.read(f, format="parquet.votable").
+becomes VOTable-Parquet again:  Table.read(f, format="parquet.votable")
+(that reader needs astropy >= 7.0, i.e. Python >= 3.11; this script does not).
 
     python add_votable_header.py --out /data/gdr4_eb
     python add_votable_header.py --out /data/gdr4_eb --header-from EpochPhotometry_000_001_001.parquet
@@ -17,7 +18,7 @@ becomes VOTable-Parquet again:  Table.read(f, format="parquet.votable").
 * Files that already have the header are skipped, so you can rerun it any time.
 * Run it AFTER eb_epoch_download.py has finished (not while it is writing).
 
-Requires: Python >= 3.9, duckdb >= 1.1.
+Requires: Python >= 3.10, duckdb >= 1.1.
 """
 import argparse
 import glob
