@@ -13,8 +13,9 @@ How to read it:
   horizontal, across-scan (AC) vertical, in arcsec. The sample sizes are the
   median of sample_size_al / sample_size_ac over the transits that have them
   (some transits have no geometry in DataLink). A single star looks taller
-  than wide: Gaia's mirrors are rectangular (1.45 m AL x 0.5 m AC), so its
-  images are about 3x wider across-scan. SM (2x2-binned samples, longer
+  than wide: diffraction makes an image ~lambda/D wide in each direction, and
+  Gaia's primary mirrors are 1.45 m (AL) x 0.5 m (AC), so star images are
+  about 3x wider across-scan. SM (2x2-binned samples, longer
   window) is wider than the AF windows.
 * Brightness: log scale, each window on its own scale (its faintest 5% to its
   maximum). Good for shapes, not for comparing fluxes between windows.

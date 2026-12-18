@@ -389,9 +389,14 @@ Without `--cube`, 07 writes every window as its own image HDU
 (`T007_AF3` = transit 7, CCD AF3): good for scripts, too many for ds9.
 
 Things that surprise:
-* **The star looks stretched vertically.** Gaia's mirrors are rectangular
-  (1.45 m x 0.5 m), so a star image is about 3x wider across-scan. The pixels
-  are not square either: 59 x 177 mas in AF2-AF9.
+* **The star looks stretched vertically.** That is diffraction, not the field
+  of view. A star's image cannot be sharper than about lambda/D, separately in
+  each direction, where D is the width of the mirror in that direction. Gaia's
+  primary mirrors are rectangular, 1.45 m along-scan x 0.5 m across-scan, so
+  with lambda ~ 0.7 um the image is ~0.1" wide along-scan but ~0.29" across-scan:
+  about 3x wider across-scan (a round mirror would give a round star). Gaia
+  wants the sharp direction along-scan, where it measures positions. The pixels
+  follow the same ratio: 10 x 30 um, i.e. 59 x 177 mas in AF2-AF9.
 * **The windows are tiny.** An AF window is about 1" x 2" (18 x 12 samples);
   the SM window is wider along-scan (about 4.7"), so a near neighbour can show
   up in SM only.
