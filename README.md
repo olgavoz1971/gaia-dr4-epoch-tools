@@ -31,7 +31,8 @@ simple_scripts/             one small script per question, run them in order
   04_extract_light_curve.py                one star's light curve -> VOTable with ESA's full header
   05_split_by_filter.py                    that VOTable -> one VOTable per filter (G, BP, RP), by ESA's PHOTCAL groups
   06_page_index.py                         pages inside a file: how much a selective reader must download
-  07_epoch_images_to_fits.py               DataLink EPOCH_IMAGE (raw CCD windows) -> multi-extension FITS, one image per transit and CCD
+  07_epoch_images_to_fits.py               DataLink EPOCH_IMAGE (raw CCD windows) -> FITS: one cube per CCD for ds9 (--cube), or one image per window
+  08_epoch_images_overview.py              the same windows as one PNG: a row per transit, a column per CCD (needs matplotlib)
   dr4_tools.py                             the shared functions, each short and commented
   photcal_borrowed_from_datalink_gdr4.xml  ESA's PHOTCAL groups, copied verbatim from DataLink (provenance inside)
 

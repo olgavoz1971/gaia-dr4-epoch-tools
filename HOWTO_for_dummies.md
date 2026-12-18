@@ -359,6 +359,64 @@ bash flatten_votables.sh ~/gdr4_eb_votables             # region=3112/sector_002
 
 ---
 
+## Addition: pictures of a star (epoch images and residual images)
+
+Gaia does not take ordinary images. On each transit it reads out only small
+windows around a star: one on the Sky Mapper (SM) and one on each of the 9
+Astrometric Field CCDs (AF1 ... AF9). DataLink gives these windows as
+`EPOCH_IMAGE`. Tested on 2026-12-18 with star 5143716644019314304.
+
+**Quick look: one picture of all windows** (needs `pip install matplotlib`):
+```bash
+cd simple_scripts
+python 08_epoch_images_overview.py 5143716644019314304
+# -> epoch_image_5143716644019314304.xml   (the DataLink VOTable, kept)
+#    epoch_images_5143716644019314304.png  (75 rows = transits, 10 columns = CCDs)
+```
+Each row is one transit, in time order, labelled with the scan angle (PA).
+Each window is drawn at its true size on the sky: along-scan (AL) horizontal,
+across-scan (AC) vertical. Brightness is a log scale, separately per window:
+good for shapes, not for comparing fluxes.
+
+**For ds9: one cube per CCD**
+```bash
+python 07_epoch_images_to_fits.py --file epoch_image_5143716644019314304.xml --cube AF5
+ds9 epoch_images_5143716644019314304_AF5.fits      # then Frame > Cube: step through the transits
+```
+The cube has one slice per transit (here 75 x 18 x 12). Its `TRANSITS` table
+gives, per slice, the transit_id, scan angle, background, sample sizes and flags.
+Without `--cube`, 07 writes every window as its own image HDU
+(`T007_AF3` = transit 7, CCD AF3): good for scripts, too many for ds9.
+
+Things that surprise:
+* **The star looks stretched vertically.** Gaia's mirrors are rectangular
+  (1.45 m x 0.5 m), so a star image is about 3x wider across-scan. The pixels
+  are not square either: 59 x 177 mas in AF2-AF9.
+* **The windows are tiny.** An AF window is about 1" x 2" (18 x 12 samples);
+  the SM window is wider along-scan (about 4.7"), so a near neighbour can show
+  up in SM only.
+* **The picture rotates from transit to transit.** The scan direction changes
+  (PA), and there is no WCS in the files: the scripts copy ESA's values, they
+  do not invent a sky grid.
+* **Some windows are missing** (e.g. no AF9 in 9 of the 75 transits), and some
+  transits have no geometry in DataLink (no PA, no sample sizes).
+
+**Residual image** (one combined image per star, not per transit): what is
+left after the star model is subtracted, combined from all transits on a
+3" x 3" sky grid. The plain request fails; add `FORMAT=FITS` and
+`DATA_STRUCTURE=DATAMODEL_STANDARD`, which ESA's error message asks for:
+```bash
+curl -L -o residual_5143716644019314304.fits "https://gea.esac.esa.int/data-server/data?ID=Gaia+DR4+5143716644019314304&RETRIEVAL_TYPE=RESIDUAL_IMAGE&LINKING_PARAMETER=SOURCE_ID&FORMAT=FITS&DATA_STRUCTURE=DATAMODEL_STANDARD"
+ds9 -multiframe residual_5143716644019314304.fits
+```
+A FITS file with 4 images of 102 x 102 pixels (0.03" each), with a WCS:
+`FLUX_MAP` (the residuals: pits and bumps are normal, a perfect fit would be
+zero), `FLUX_ERROR_MAP` (looks most like a star, because the noise follows the
+star's light), `N_OBS_MAP` and `SEGREGATION_MASK`. Not every star has a
+residual image: the links service tells you.
+
+---
+
 ## Addition: a newer Python on an old computer (with `uv`)
 
 `Table.read(f, format="parquet.votable")` needs astropy 7.0 or newer, which

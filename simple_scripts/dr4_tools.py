@@ -6,8 +6,10 @@ Every function is short and commented. Read them in this order:
     find_region()     address  -> region folder name             (used by 01, 03)
     load_file_list()  the list of all 33,470 parquet files       (used by 01, 03)
     read_footer()     the "table of contents" of a parquet file  (used by 02, 03)
+    read_epoch_images()  DataLink EPOCH_IMAGE -> CCD windows       (used by 07, 08)
 
-Only the Python standard library and pyarrow are needed here.
+Only the Python standard library and pyarrow are needed here (plus numpy and
+astropy for the epoch images).
 """
 import io
 import os
@@ -334,3 +336,64 @@ def _indent(block, base):
             depth = 3                      # TD, or base64 text inside STREAM
         out.append(" " * (base + 2 * depth) + text)
     return "\n".join(out)
+
+
+# ------------------------------------------------------------------ epoch images (07, 08)
+EPOCH_IMAGE_URL = ("https://gea.esac.esa.int/data-server/data?ID=Gaia+DR4+{}"
+                   "&RETRIEVAL_TYPE=EPOCH_IMAGE&LINKING_PARAMETER=SOURCE_ID")
+CCDS = ["SM"] + [f"AF{i}" for i in range(1, 10)]     # order of the windows in a row
+
+
+def get_epoch_images(source_id=None, path=None):
+    """The EPOCH_IMAGE VOTable of a star: downloaded from DataLink and kept as
+    epoch_image_<source_id>.xml in the current folder, or a file given by path."""
+    if path:
+        return path
+    path = f"epoch_image_{source_id}.xml"
+    url = EPOCH_IMAGE_URL.format(source_id)
+    print("DataLink:", url)
+    with urllib.request.urlopen(url, timeout=300) as r, open(path, "wb") as f:
+        f.write(r.read())
+    print("saved", path)
+    return path
+
+
+def read_epoch_images(path):
+    """Cut an EPOCH_IMAGE VOTable into CCD windows.
+
+    Returns (vot, transits). vot is the astropy VOTable table (PARAMs, FIELDs);
+    transits is a list of (row, windows), sorted by transit_id (= time order:
+    checked against g_obs_time of the epoch photometry). windows is a dict
+    {"SM": image, "AF1": image, ...}, each image a float32 array of shape
+    (along-scan samples, across-scan samples) in electrons.
+
+    Each row holds the samples of all windows one after the other (sm_samples,
+    then af19_samples); window k has n_samp_al[k] x n_samp_ac[k] samples, with
+    the across-scan index running fastest. The arrays have a fixed length; a
+    missing window (n_samp = 0, e.g. no AF9) leaves masked padding at the end.
+    """
+    import numpy as np
+    from astropy.io.votable import parse_single_table
+
+    vot = parse_single_table(path)
+    t = vot.array
+    transits = []
+    for row in t[np.argsort(t["transit_id"])]:
+        nal = np.asarray(row["n_samp_al"]).astype(int)
+        nac = np.asarray(row["n_samp_ac"]).astype(int)
+        samples = np.concatenate([np.ma.filled(np.ma.asarray(row[c], dtype="f4"), np.nan)
+                                  for c in ("sm_samples", "af19_samples")])
+        used = int(nal @ nac)
+        if used > samples.size or not np.isnan(samples[used:]).all():
+            print(f"transit {row['transit_id']}: windows need {used} of {samples.size} "
+                  "samples, unexpected layout: skipped")
+            continue
+        windows, start = {}, 0
+        for k, ccd in enumerate(CCDS):
+            n = nal[k] * nac[k]
+            if n:
+                windows[ccd] = samples[start:start + n].reshape(nal[k], nac[k])
+            start += n
+        transits.append((row, windows))
+    return vot, transits
+
