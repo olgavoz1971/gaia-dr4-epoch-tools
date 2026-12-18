@@ -115,6 +115,9 @@ regions 000 and 3112: a full file has **~3.75 M rows in 2 row groups**
 > that treats a row group as a unit: `read_row_group(i)`, a byte range of one
 > group, or Dask/Spark/multiprocessing partitions grouped by star without a
 > final merge. Files do not split a star (checked on the 44 files of region 3112).
+> Checked against DataLink (2026-12-18): for 1935008974466198016 the DataLink
+> light curve has the same 197 transits as our selection by source_id from the
+> parquet file, with identical values in all 20 data columns.
 
 
 * **Row-group pruning does not help for EBs**: ~71 EBs per file on average;
